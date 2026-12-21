@@ -135,7 +135,7 @@ body.tv-on{background:radial-gradient(ellipse 55% 40% at 8% 6%,#4b1d6c88,transpa
 @media(max-width:430px){.tabs{gap:3px;padding:5px 4px}.tabs .tab{font-size:12.5px;padding:10px 1px}}
 .dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:#ff3b4e;margin-left:7px;box-shadow:0 0 8px #ff3b4e;vertical-align:middle}
 .btn:focus-visible,.tab:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.btn.sm{min-height:36px}.row .btn{margin:0}
+.btn.sm{min-height:36px}.row .btn{margin:0}.pb{display:flex;gap:4px;width:100%;flex-wrap:nowrap}.pb .btn{flex:1 1 0;min-width:0;padding:0 2px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .card{box-shadow:0 4px 18px #0006}
 @media (prefers-reduced-motion:reduce){.tv .stage.pulse,h1,body::before{animation:none}}
 </style></head><body><canvas id="fx"></canvas><div id="app" class="c">Caricamento…</div>
@@ -1078,7 +1078,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
   const LC=k.length;
   k.push(el('div',{cls:'card'},el('h3',{},'Partecipanti ('+n+')'),ids.map(id=>{const p=S.players[id];
     return el('div',{},el('div',{cls:'row'},el('span',{cls:'av'},p.avatar),el('span',{cls:'n'},nm(id)+tag(id)+(s&&P!=='ended'&&s.millionaire===id?' 💰':'')+(bl(id).filter(b=>!b.used).length?' 🎁':'')+(S.mis[id]?' 🤫':'')),
-      B('Scheda',()=>showProf(id),0,'ghost sm'),B('Messaggio',()=>tp(id,'msg'),0,'ghost sm'),B('Bonus'+(bl(id).filter(b=>!b.used).length?' ('+bl(id).filter(b=>!b.used).length+')':''),()=>tp(id,'bonus'),0,'ghost sm'),s&&P!=='ended'?B('Dai il milione',()=>assign(id),0,'ghost sm'):'',B('Elimina',()=>remove(id),0,'ghost sm')),
+      el('div',{cls:'pb'},B('Scheda',()=>showProf(id),0,'ghost sm'),B('Scrivi',()=>tp(id,'msg'),0,'ghost sm'),B('Bonus'+(bl(id).filter(b=>!b.used).length?' '+bl(id).filter(b=>!b.used).length:''),()=>tp(id,'bonus'),0,'ghost sm'),s&&P!=='ended'?B('Milione',()=>assign(id),0,'ghost sm'):'',B('Elimina',()=>remove(id),0,'ghost sm'))),
       panel(id),S.open[id]&&S.prof[id]?el('dl',{},FIELDS.slice(2).map(([key,lab])=>[el('dt',{},lab),el('dd',{},S.prof[id][key]||'—')])):'')})));
   k.push(el('p',{style:'text-align:center;font-size:13px;color:#cbbd8f;margin:0 0 8px'},'💰 ha il milione · 🎁 ha un bonus · 🤫 ha una missione · 🚫 non più votabile'));
   const LD=k.length;
