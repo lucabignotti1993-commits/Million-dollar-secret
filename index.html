@@ -399,7 +399,7 @@ const plAdd=()=>act(async()=>{const d=S.draft._pl||{},t=(d.t||'').trim();if(!t)r
 const plToggle=k=>act(()=>plSave(planItems().map(x=>x.k===k?{...x,done:!x.done}:x)));
 const plDel=k=>act(()=>plSave(planItems().filter(x=>x.k!==k)));
 const plMove=(k,dir)=>act(()=>{const a=[...planItems()],i=a.findIndex(x=>x.k===k),j=i+dir;if(i<0||j<0||j>=a.length)return;[a[i],a[j]]=[a[j],a[i]];return plSave(a)});
-const plSeed=()=>act(()=>plSave(['Due verità e una bugia','Chi è più probabile che…','Buoni propositi 2027'].map((t,i)=>({k:'s'+i,t,done:false}))));
+const plSeed=()=>act(()=>plSave([GN.tl,GN.mp,GN.rp,...Object.values(SQN)].map((t,i)=>({k:'s'+i,t,done:false}))));
 const sdoc2=()=>S.db.doc('secrets/tl');
 const tlReveal=()=>act(async()=>{const t=S.tl,lie=S.tls.lie,vs=S.tlv.filter(v=>v.n===t.n&&S.players[v.id]&&v.id!==t.target).sort((a,b)=>a.ts-b.ts),pts={...((S.scores&&S.scores.pts)||{})},add=(id,p)=>pts[id]=(pts[id]||0)+p,w=[];let r=0;
   vs.forEach(v=>{if(v.pick===lie){add(v.id,10+([3,2,1][r]||0));r++;w.push(nm(v.id))}else add(t.target,3)});
@@ -1062,7 +1062,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
   {const items=planItems(),d=S.draft._pl=S.draft._pl||{t:''},nxt=items.findIndex(x=>!x.done),pc=el('div',{cls:'card'},el('h3',{},'📋 Scaletta della serata (solo per te)'));
     items.forEach((x,i)=>{const ed=S.edit==='pl:'+x.k;add(pc,el('div',{cls:'row'},ed?[editRow(t=>plEdit(x.k,t)),B('Salva',()=>plEdit(x.k,S.draft._ed.t),0,'sm'),B('Annulla',stopEdit,0,'ghost sm')]:[B(x.done?'✔':'○',()=>plToggle(x.k),0,'ghost sm'),el('span',{cls:'n',style:x.done?'text-decoration:line-through;opacity:.5':i===nxt?'color:#f6dd85;font-weight:700':''},(i===nxt?'▶ ':'')+x.t),B('✎',()=>startEdit('pl:'+x.k,x.t),0,'ghost sm'),B('↑',()=>plMove(x.k,-1),i===0,'ghost sm'),B('↓',()=>plMove(x.k,1),i===items.length-1,'ghost sm'),B('✕',()=>plDel(x.k),0,'ghost sm')]))});
     add(pc,el('input',{placeholder:'Aggiungi un gioco alla scaletta…',value:d.t,oninput:e=>d.t=e.target.value,onkeydown:e=>{if(e.key==='Enter'){d.t=e.target.value;plAdd()}}}),B('Aggiungi',plAdd,0,'sm'));
-    if(!items.length)add(pc,B('Parti dai 3 minigiochi del sito',plSeed,0,'ghost sm'));
+    if(!items.length)add(pc,B('Aggiungi tutti i minigiochi del sito',plSeed,0,'ghost sm'));
     k.push(pc)}
   {const tc=el('div',{cls:'card'},el('h3',{},'Gioco: due verità e una bugia'),playedTag('tl'));tc._g='tl';
     if(!S.tl)add(tc,el('p',{style:'font-size:14px'},'Parte per tutti i giocatori, uno alla volta in ordine casuale, 30 secondi a domanda (poi la risposta compare da sola e dopo 8 secondi si passa al giocatore successivo: tieni aperta questa pagina). Punti: indovinare 10 (bonus rapidità +3, +2, +1 ai primi tre), ingannare qualcuno 3.'),B('Avvia il gioco',tlStart2,P==='lobby'||!!busyOther('tl')),busyNote('tl'),lh());
