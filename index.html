@@ -311,6 +311,7 @@ const startVote=()=>act(()=>gset({phase:'voting',round:(S.game.round||0)+1,candi
 const pick=async t=>{await sdoc().update({pending:t});await gset({phase:'suspense',verdictName:nm(t),verdictResult:null,candidates:null});S.tie=null};
 const closeVote=()=>act(async()=>{const g=S.game,ids=g.candidates||Object.keys(S.players).filter(i=>!(g.out||[]).includes(i)),c={};
   S.votes.filter(v=>v.round===g.round&&ids.includes(v.target)&&S.players[v.id]).forEach(v=>{c[v.target]=(c[v.target]||0)+(a0(v.id,'double')?2:1)});
+  ids.forEach(i=>{const n=a0(i,'plus1');if(n)c[i]=(c[i]||0)+n});
   const raw={...c};for(const i in c)if(a0(i,'shield'))c[i]=Math.max(0,c[i]-2*a0(i,'shield'));
   Object.keys(S.players).filter(i=>a0(i,'immunity')).forEach(i=>{delete c[i]});
   Object.keys(c).forEach(i=>c[i]<=0&&delete c[i]);
@@ -354,8 +355,8 @@ const reset=()=>act(async()=>{for(const v of S.votes)await S.db.doc('votes/'+v.i
   {const pm=S.sqs&&S.sqs.pre&&S.sqs.pre.id;if(pm)await S.db.doc('pre/'+pm).delete().catch(()=>0)}
   for(const a of S.sqa||[])await S.db.doc('sqact/'+a.id).delete().catch(()=>0);
   await sdoc().delete();S.tie=null;await gset({phase:'lobby',round:0,candidates:null,verdictName:null,verdictResult:null,final:null,out:[],clues:[],catch:{}})});
-const BT={double:'Voto doppio',shield:'Scudo −2',immunity:'Immunità',clue:'Indizio',spy:'Spia',seer:'Veggente',reroll:'Milione a sorte 🎲',custom:'Bonus personalizzato'};
-const BD={double:'Il tuo voto vale 2.',shield:'Annulla 2 voti ricevuti.',immunity:'Non puoi andare al verdetto in questa votazione.',clue:'Un indizio sul prossimo gioco.',spy:'Chiedi all’organizzatore chi ha votato per te nell’ultima votazione.',seer:'Chiedi all’organizzatore se una persona è il milionario.',reroll:'Solo per il milionario: può passare il milione a un altro giocatore scelto a caso (non lui). Si usa dalla scheda Riservato, fuori dalle votazioni.',custom:''};
+const BT={double:'Voto doppio',shield:'Scudo −2',immunity:'Immunità',clue:'Indizio',spy:'Spia',seer:'Veggente',reroll:'Milione a sorte 🎲',plus1:'Malus: +1 voto',custom:'Bonus personalizzato'};
+const BD={double:'Il tuo voto vale 2.',shield:'Annulla 2 voti ricevuti.',immunity:'Non puoi andare al verdetto in questa votazione.',clue:'Un indizio sul prossimo gioco.',spy:'Chiedi all’organizzatore chi ha votato per te nell’ultima votazione.',seer:'Chiedi all’organizzatore se una persona è il milionario.',reroll:'Solo per il milionario: può passare il milione a un altro giocatore scelto a caso (non lui). Si usa dalla scheda Riservato, fuori dalle votazioni.',plus1:'Alla prossima votazione ricevi 1 voto in più (scade dopo il verdetto).',custom:''};
 const bdesc=t=>el('p',{style:'font-size:13px;color:#cbbd8f;margin:0 0 8px'},'ℹ️ '+(BD[t]||'Scrivi tu l’effetto nel campo di testo qui sotto.'));
 const bl=id=>(S.bon[id]&&S.bon[id].list)||[];
 const a0=(id,t)=>bl(id).filter(b=>b.type===t&&!b.used).length;
@@ -365,12 +366,21 @@ const sendMsg=(id,t)=>act(async()=>{t=(t||'').trim();if(!t)return;await S.db.doc
 const tp=(id,k)=>{S.panel[id]=S.panel[id]===k?null:k;render()};
 const panel=id=>{const k=S.panel[id];if(!k)return'';const d=S.draft[id]=S.draft[id]||{bt:'double'},Bt=(t,f,c)=>el('button',{cls:'btn sm'+(c?' '+c:''),on:{click:f}},t);
   if(k==='msg')return el('div',{cls:'msg'},el('textarea',{rows:2,placeholder:'Messaggio privato per '+nm(id)+'…',value:d.m||'',oninput:e=>d.m=e.target.value}),Bt('Invia',()=>{sendMsg(id,d.m);d.m=''}),((S.inbox[id]||{}).items||[]).slice(-3).map(m=>el('div',{style:'font-size:13px'},'→ '+m.t)));
-  return el('div',{cls:'msg'},el('select',{onchange:e=>{d.bt=e.target.value;render()},style:'margin-bottom:8px'},Object.entries(BT).map(([v,l])=>el('option',{value:v,selected:d.bt===v},l))),bdesc(d.bt),el('input',{placeholder:'Testo (indizio o effetto personalizzato)',value:d.d||'',oninput:e=>d.d=e.target.value}),Bt('Assegna',()=>{giveBonus(id,d.bt,d.d);d.d=''}),bl(id).map(b=>el('div',{cls:'row'},el('span',{cls:'n'},BT[b.type]+(b.desc?': '+b.desc:'')+(b.used?' (usato)':'')),Bt('Togli',()=>dropBonus(id,b.k),'ghost'))))};
+  return el('div',{cls:'msg'},el('select',{onchange:e=>{d.bt=e.target.value;render()},style:'margin-bottom:8px'},Object.entries(BT).filter(([v])=>v!=='plus1').map(([v,l])=>el('option',{value:v,selected:d.bt===v},l))),bdesc(d.bt),el('input',{placeholder:'Testo (indizio o effetto personalizzato)',value:d.d||'',oninput:e=>d.d=e.target.value}),Bt('Assegna',()=>{giveBonus(id,d.bt,d.d);d.d=''}),bl(id).map(b=>el('div',{cls:'row'},el('span',{cls:'n'},BT[b.type]+(b.desc?': '+b.desc:'')+(b.used?' (usato)':'')),Bt('Togli',()=>dropBonus(id,b.k),'ghost'))))};
 const MS=['Abbraccia tutti i presenti','Stringi la mano a tutti','Metti 5 mollette addosso ad altre persone senza farti vedere','Fai un brindisi con almeno cinque persone diverse','Fatti fare un selfie da quattro persone diverse','Fai ballare almeno tre persone','Racconta una bugia credibile senza farti scoprire','Evita di essere nominato in una conversazione','Fai dire a qualcuno la parola “milione” senza pronunciarla tu','Chiedi a cinque persone un consiglio per il 2027','Accusa con grande convinzione un altro giocatore di essere il milionario','Fai ridere tre persone diverse con la stessa battuta','Fai fare a due persone la stessa posa in una foto'];
 const msAssign=()=>act(async()=>{if(!S.sec||!S.sec.millionaire)return;const id=S.sec.millionaire,d=S.draft._ms||{},t=(d.t||'').trim();if(!t){S.msg='Scegli o scrivi una missione.';return}
   await S.db.doc('mission/'+id).set({text:t,ts:Date.now(),status:'active'});await S.db.doc('mreq/'+id).delete().catch(()=>0);d.t=''});
 const msDrop=id=>act(async()=>{await S.db.doc('mission/'+id).delete();await S.db.doc('mreq/'+id).delete().catch(()=>0)});
 const msReject=id=>act(()=>S.db.doc('mreq/'+id).delete());
+const msFail=(id,kind)=>act(async()=>{S.msFailC=null;const m=S.mis[id];if(!m||!S.sec||S.sec.millionaire!==id)return;let note;
+  if(kind==='plus1'){await S.db.doc('bonus/'+id).set({list:[...bl(id),{k:Date.now()+Math.random().toString(36).slice(2,6),type:'plus1',desc:'',used:false}]});note='riceverai 1 voto in più nella prossima votazione'}
+  else{const p=(await S.db.doc('profiles/'+id).get()).data()||{},o=['Il suo nome inizia con la lettera '+((S.players[id]||{}).name||'?')[0].toUpperCase()],a=parseInt(p.age);
+    if(a){const lo=Math.floor(a/5)*5;o.push('Ha tra '+lo+' e '+(lo+4)+' anni')}
+    ['job','city','hobby','like','hate','fun'].forEach(k=>{if(p[k])o.push(CLL[k]+': '+p[k])});
+    const cur=S.game.clues||[],fr=o.filter(t=>!cur.includes(t));if(!fr.length){S.msg='Non ci sono altri indizi da rivelare: scegli +1 voto.';return}
+    await cluePush(rnd(fr));note='un indizio su di te è stato rivelato sulla TV'}
+  await S.db.doc('mission/'+id).set({...m,status:'failed'});await S.db.doc('mreq/'+id).delete().catch(()=>0);
+  await S.db.doc('inbox/'+id).set({items:[...((S.inbox[id]||{}).items||[]),{t:'❌ Missione non riuscita: '+note+'.',ts:Date.now()}]})});
 const msApprove=(id,bt)=>act(async()=>{await S.db.doc('bonus/'+id).set({list:[...bl(id),{k:Date.now()+Math.random().toString(36).slice(2,6),type:bt,desc:'Ricompensa missione',used:false}]});
   await S.db.doc('mission/'+id).set({...S.mis[id],status:'approved'});await S.db.doc('mreq/'+id).delete().catch(()=>0)});
 const rrUse=k=>act(async()=>{S.rrC=null;await S.db.doc('rr/'+S.me).set({k,ts:Date.now()})});
@@ -998,7 +1008,7 @@ function player(){const g=S.game,me=S.players[S.me],G=[],R=[],top=[...head(),el(
   const mb=bl(S.me),mi=(S.inbox[S.me]||{}).items||[];
   if(mb.length)R.push(el('div',{cls:'card'},el('h3',{},'I tuoi bonus'),mb.map(b=>el('div',{cls:'row'},el('span',{cls:'n'},BT[b.type]+(b.desc?': '+b.desc:'')+(BD[b.type]?' — '+BD[b.type]:'')+(b.used?' (usato)':'')),...(b.type==='reroll'&&!b.used?(S.role&&S.role.mil&&g.phase==='play'?(S.rrC===b.k?[el('span',{style:'font-size:13px'},'Il milione passerà a caso a un altro. Confermi?'),el('button',{cls:'btn sm',on:{click:()=>rrUse(b.k)}},'Sì, passalo'),el('button',{cls:'btn sm ghost',on:{click:()=>{S.rrC=null;render()}}},'Annulla')]:[el('button',{cls:'btn sm',on:{click:()=>{S.rrC=b.k;render()}}},'🎲 Usa ora')]):[el('span',{style:'font-size:13px;color:#cbbd8f'},S.role&&S.role.mil?'Usabile solo fuori dalle votazioni':'Solo il milionario può usarlo')]):[])))));
   const my=S.mis[S.me];
-  if(my)R.push(el('div',{cls:'card secret'},el('h3',{},'🤫 Missione segreta'),el('p',{style:'font-size:20px'},my.text),my.status==='approved'?el('p',{},'✅ Missione approvata! Hai ricevuto un bonus.'):S.mreq[S.me]?el('p',{},'⏳ In attesa della convalida dell’organizzatore…'):el('button',{cls:'btn',on:{click:msDone}},'Missione compiuta'),el('p',{style:'font-size:13px'},'Resta segreta: scompare dopo il prossimo verdetto.')));
+  if(my)R.push(el('div',{cls:'card secret'},el('h3',{},'🤫 Missione segreta'),el('p',{style:'font-size:20px'},my.text),my.status==='approved'?el('p',{},'✅ Missione approvata! Hai ricevuto un bonus.'):my.status==='failed'?el('p',{},'❌ Missione non riuscita.'):S.mreq[S.me]?el('p',{},'⏳ In attesa della convalida dell’organizzatore…'):el('button',{cls:'btn',on:{click:msDone}},'Missione compiuta'),el('p',{style:'font-size:13px'},'Resta segreta: scompare dopo il prossimo verdetto.')));
   if(mi.length)R.push(el('div',{cls:'card'},el('h3',{},'Messaggi dall’organizzatore'),[...mi].reverse().map(m=>el('div',{cls:'row'},m.t))));
   const isMil=!!(S.role&&S.role.mil&&g.phase!=='lobby');
   if(isMil)R.unshift(el('div',{cls:'card secret'},el('h3',{},g.phase==='ended'?'🏆 Hai vinto il milione!':'💰 Sei tu il milionario!'),el('p',{},g.phase==='ended'?'Il milione era tuo alla fine della partita.':'Custodisci il segreto e non farti scoprire. Se ricevi una missione, la trovi qui sotto.')));
@@ -1030,8 +1040,10 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
   add(c,T);k.push(c);
   if(s&&P!=='ended'){const mid=s.millionaire,ms=S.mis[mid],rq=S.mreq[mid],d=S.draft._ms=S.draft._ms||{t:'',b:'double'},
       mc=el('div',{cls:'card secret'},el('h3',{},'🤫 Missione segreta del milionario'),el('p',{style:'font-size:14px'},'Milionario attuale: '+nm(mid)+'. La missione scompare dopo il verdetto.'));
-    if(ms){add(mc,el('p',{style:'font-size:18px'},'“'+ms.text+'”'),el('p',{},ms.status==='approved'?'✅ Approvata, bonus assegnato.':rq?'⏳ Il giocatore segnala di aver completato la missione.':'In corso, non ancora segnalata come completata.'));
-      if(ms.status!=='approved'&&rq)add(mc,el('select',{onchange:e=>{d.b=e.target.value;render()},style:'margin-bottom:8px'},Object.entries(BT).filter(([v])=>v!=='custom').map(([v,l])=>el('option',{value:v,selected:d.b===v},l))),bdesc(d.b),B('Approva e assegna il bonus',()=>msApprove(mid,d.b)),B('Non ancora',()=>msReject(mid),0,'ghost'));
+    if(ms){add(mc,el('p',{style:'font-size:18px'},'“'+ms.text+'”'),el('p',{},ms.status==='approved'?'✅ Approvata, bonus assegnato.':ms.status==='failed'?'❌ Fallita: malus applicato.':rq?'⏳ Il giocatore segnala di aver completato la missione.':'In corso, non ancora segnalata come completata.'));
+      if(ms.status!=='approved'&&rq)add(mc,el('select',{onchange:e=>{d.b=e.target.value;render()},style:'margin-bottom:8px'},Object.entries(BT).filter(([v])=>v!=='custom'&&v!=='plus1').map(([v,l])=>el('option',{value:v,selected:d.b===v},l))),bdesc(d.b),B('Approva e assegna il bonus',()=>msApprove(mid,d.b)),B('Non ancora',()=>msReject(mid),0,'ghost'));
+      if(ms.status!=='approved'&&ms.status!=='failed'){if(S.msFailC===mid)add(mc,el('p',{style:'font-size:13px'},'Quale malus?'),B('+1 voto',()=>msFail(mid,'plus1'),0,'sm'),B('Rivela un indizio',()=>msFail(mid,'clue'),0,'sm'),B('Annulla',()=>{S.msFailC=null;render()},0,'ghost sm'));
+        else add(mc,B('Missione fallita',()=>{S.msFailC=mid;render()},0,'ghost sm'))}
       add(mc,B('Togli la missione',()=>msDrop(mid),0,'ghost sm'))}
     else add(mc,el('select',{onchange:e=>{d.t=e.target.value;render()},style:'margin-bottom:8px'},el('option',{value:''},'— scegli una missione —'),MS.map(m=>el('option',{value:m,selected:d.t===m},m))),el('input',{placeholder:'…oppure scrivine una tua',value:d.t||'',oninput:e=>d.t=e.target.value}),B('Assegna la missione',msAssign));
     k.push(mc)}
@@ -1074,6 +1086,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
   const LB=k.length;
   const rv=S.votes.filter(v=>v.round===g.round&&S.players[v.id]&&S.players[v.target]),cn={};
   rv.forEach(v=>cn[v.target]=(cn[v.target]||0)+(a0(v.id,'double')?2:1));
+  Object.keys(S.players).forEach(i=>{const n=a0(i,'plus1');if(n&&!(g.out||[]).includes(i))cn[i]=(cn[i]||0)+n});
   if(rv.length)k.push(el('div',{cls:'card secret'},el('h3',{},'Chi ha votato chi (solo per te)'),rv.map(v=>el('div',{cls:'row'},nm(v.id)+(a0(v.id,'double')?' (voto doppio)':'')+' → '+nm(v.target))),el('p',{style:'font-size:13px'},'Voti ricevuti (il voto doppio vale 2): '+Object.entries(cn).sort((a,b)=>b[1]-a[1]).map(([i,x])=>{const sh=a0(i,'shield'),im=a0(i,'immunity'),e=im?0:Math.max(0,x-2*sh);return nm(i)+' '+x+(im?' → 🛡️ immunità, non conta':sh?' → '+e+' dopo lo scudo':'')}).join(' · '))));
   const LC=k.length;
   k.push(el('div',{cls:'card'},el('h3',{},'Partecipanti ('+n+')'),ids.map(id=>{const p=S.players[id];
