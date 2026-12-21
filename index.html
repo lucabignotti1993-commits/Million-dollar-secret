@@ -373,14 +373,15 @@ const msAssign=()=>act(async()=>{if(!S.sec||!S.sec.millionaire)return;const id=S
 const msDrop=id=>act(async()=>{await S.db.doc('mission/'+id).delete();await S.db.doc('mreq/'+id).delete().catch(()=>0)});
 const msReject=id=>act(()=>S.db.doc('mreq/'+id).delete());
 const msFail=(id,kind)=>act(async()=>{S.msFailC=null;const m=S.mis[id];if(!m||!S.sec||S.sec.millionaire!==id)return;let note;
-  if(kind==='plus1'){await S.db.doc('bonus/'+id).set({list:[...bl(id),{k:Date.now()+Math.random().toString(36).slice(2,6),type:'plus1',desc:'',used:false}]});note='riceverai 1 voto in più nella prossima votazione'}
+  if(kind==='plus1'){await S.db.doc('bonus/'+id).set({list:[...bl(id),{k:Date.now()+Math.random().toString(36).slice(2,6),type:'plus1',desc:'',used:false}]});note=': riceverai 1 voto in più nella prossima votazione'}
+  else if(kind==='none')note='';
   else{const p=(await S.db.doc('profiles/'+id).get()).data()||{},o=['Il suo nome inizia con la lettera '+((S.players[id]||{}).name||'?')[0].toUpperCase()],a=parseInt(p.age);
     if(a){const lo=Math.floor(a/5)*5;o.push('Ha tra '+lo+' e '+(lo+4)+' anni')}
     ['job','city','hobby','like','hate','fun'].forEach(k=>{if(p[k])o.push(CLL[k]+': '+p[k])});
     const cur=S.game.clues||[],fr=o.filter(t=>!cur.includes(t));if(!fr.length){S.msg='Non ci sono altri indizi da rivelare: scegli +1 voto.';return}
-    await cluePush(rnd(fr));note='un indizio su di te è stato rivelato sulla TV'}
+    await cluePush(rnd(fr));note=': un indizio su di te è stato rivelato sulla TV'}
   await S.db.doc('mission/'+id).set({...m,status:'failed'});await S.db.doc('mreq/'+id).delete().catch(()=>0);
-  await S.db.doc('inbox/'+id).set({items:[...((S.inbox[id]||{}).items||[]),{t:'❌ Missione non riuscita: '+note+'.',ts:Date.now()}]})});
+  await S.db.doc('inbox/'+id).set({items:[...((S.inbox[id]||{}).items||[]),{t:'❌ Missione non riuscita'+note+'.',ts:Date.now()}]})});
 const msApprove=(id,bt)=>act(async()=>{await S.db.doc('bonus/'+id).set({list:[...bl(id),{k:Date.now()+Math.random().toString(36).slice(2,6),type:bt,desc:'Ricompensa missione',used:false}]});
   await S.db.doc('mission/'+id).set({...S.mis[id],status:'approved'});await S.db.doc('mreq/'+id).delete().catch(()=>0)});
 const rrUse=k=>act(async()=>{S.rrC=null;await S.db.doc('rr/'+S.me).set({k,ts:Date.now()})});
@@ -1042,7 +1043,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
       mc=el('div',{cls:'card secret'},el('h3',{},'🤫 Missione segreta del milionario'),el('p',{style:'font-size:14px'},'Milionario attuale: '+nm(mid)+'. La missione scompare dopo il verdetto.'));
     if(ms){add(mc,el('p',{style:'font-size:18px'},'“'+ms.text+'”'),el('p',{},ms.status==='approved'?'✅ Approvata, bonus assegnato.':ms.status==='failed'?'❌ Fallita: malus applicato.':rq?'⏳ Il giocatore segnala di aver completato la missione.':'In corso, non ancora segnalata come completata.'));
       if(ms.status!=='approved'&&rq)add(mc,el('select',{onchange:e=>{d.b=e.target.value;render()},style:'margin-bottom:8px'},Object.entries(BT).filter(([v])=>v!=='custom'&&v!=='plus1').map(([v,l])=>el('option',{value:v,selected:d.b===v},l))),bdesc(d.b),B('Approva e assegna il bonus',()=>msApprove(mid,d.b)),B('Non ancora',()=>msReject(mid),0,'ghost'));
-      if(ms.status!=='approved'&&ms.status!=='failed'){if(S.msFailC===mid)add(mc,el('p',{style:'font-size:13px'},'Quale malus?'),B('+1 voto',()=>msFail(mid,'plus1'),0,'sm'),B('Rivela un indizio',()=>msFail(mid,'clue'),0,'sm'),B('Annulla',()=>{S.msFailC=null;render()},0,'ghost sm'));
+      if(ms.status!=='approved'&&ms.status!=='failed'){if(S.msFailC===mid)add(mc,el('p',{style:'font-size:13px'},'Quale malus? Puoi anche non darne.'),B('+1 voto',()=>msFail(mid,'plus1'),0,'sm'),B('Rivela un indizio',()=>msFail(mid,'clue'),0,'sm'),B('Nessun malus',()=>msFail(mid,'none'),0,'sm'),B('Annulla',()=>{S.msFailC=null;render()},0,'ghost sm'));
         else add(mc,B('Missione fallita',()=>{S.msFailC=mid;render()},0,'ghost sm'))}
       add(mc,B('Togli la missione',()=>msDrop(mid),0,'ghost sm'))}
     else add(mc,el('select',{onchange:e=>{d.t=e.target.value;render()},style:'margin-bottom:8px'},el('option',{value:''},'— scegli una missione —'),MS.map(m=>el('option',{value:m,selected:d.t===m},m))),el('input',{placeholder:'…oppure scrivine una tua',value:d.t||'',oninput:e=>d.t=e.target.value}),B('Assegna la missione',msAssign));
