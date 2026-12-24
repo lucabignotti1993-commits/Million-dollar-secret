@@ -758,6 +758,9 @@ const regCard=(c,q,tv,pl)=>{const al=regAl(q),inG=al.includes(S.me),m=sqMy(),don
   if(q.phase==='play'){const sus=q.step==='sus1'||q.step==='sus2';if(!sus)add(c,el('div',{id:'sqt',cls:'sqt'},sqLabel()));
     if(q.step==='give'){
       if(isG&&inG){if(done)add(c,el('p',{},'✅ Hai dato il regalo a '+m.rc+'. Ora cerca di non farti scoprire!'));else add(c,el('p',{style:'font-weight:700;color:#d4af37'},'🎁 Tocca a te! Scegli a chi dare il regalo (resta segreto)'),btn('to'))}
+      else if(inG){const dk=q.gid+':'+q.round,dd=S.regD&&S.regD.k===dk?S.regD.i:null;
+        if(dd&&S.players[dd])add(c,el('p',{},'👆 Hai toccato '+nm(dd)+'. Non conta niente: serve solo a confondere gli altri.'));
+        else add(c,el('p',{style:'font-weight:700;color:#d4af37'},'🎁 Non sei tu il donatore'),el('p',{style:'font-size:14px'},'Tocca comunque una persona qualsiasi: non serve a niente, ma così nessuno capisce chi è il donatore.'),el('div',{style:'display:flex;flex-wrap:wrap;justify-content:center'},al.filter(i=>i!==S.me).map(i=>el('button',{cls:'sqbig sm',on:{click:()=>{S.regD={k:dk,i};render()}}},S.players[i].avatar+' '+nm(i)))))}
       else add(c,el('div',{cls:'s'},'🎁'),el('p',{},'Qualcuno sta scegliendo a chi dare il regalo…'))}
     else if(q.step==='sus1')add(c,el('div',{cls:'s regp'},'🎁 …'),el('p',{cls:'regp'},'Il regalo è stato dato! Ma a chi?… 🥁'),isG?el('p',{style:'font-size:13px'},'Hai scelto tu: faccia da poker 😏'):'')
     else if(q.step==='sus2')add(c,el('div',{cls:'s regp'},'🥁'),el('p',{cls:'regp'},nm(q.recv)+' ha fatto la sua scelta…'),el('p',{cls:'regp',style:'color:#d4af37'},'Avrà indovinato chi gli ha dato il regalo?'),isR?el('p',{style:'font-size:13px'},'Hai scelto: '+(m.rc||'—')):'')
