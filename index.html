@@ -102,6 +102,7 @@ body.tv-on{background:radial-gradient(ellipse at 50% 0,#131d45,#04061a 48%,#000 
 /* telefono: durante un minigioco il gioco sale in alto e i pulsanti restano a portata di pollice */
 html{-webkit-text-size-adjust:100%}button,.tab{touch-action:manipulation}
 #app.insq{padding-top:6px}#app.insq h1{font-size:clamp(15px,4.8vw,22px);margin:0;filter:none;animation:none}#app.insq .ny,#app.insq .prize,#app.insq>.stage:not(.sq){display:none}
+#app.ingame>.stage:not(.sq){display:none}
 .sqpick{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:6;background:#050818f2;padding:8px;border-radius:16px;margin-top:8px;box-shadow:0 -6px 14px #000a}
 @media (max-width:600px){.bridge{gap:4px;margin:6px auto}.tile{height:34px;line-height:34px;font-size:18px}.brow{grid-template-columns:28px 1fr 1fr 18px;gap:6px}.sqpick .sqbig{min-height:84px;font-size:24px}.sqbig.sm{min-width:56px;margin:3px;padding:8px 12px}}
 /* Capodanno chic: aurora oro/viola/blu, carte con bordo dorato, pulsanti che brillano, conto alla rovescia grande */
@@ -618,7 +619,8 @@ const sqFinRlg=()=>sqRun(async()=>{const q=S.sq,by={};rlA(q).forEach(x=>by[x.id]
     tot={...q.tot},stt={...q.stt},last=[...surv,...rest].map(r=>({id:r.id,st:r.st,out:r.out,pt:pts[r.id]||0}));
   last.forEach(r=>{tot[r.id]=(tot[r.id]||0)+r.pt;stt[r.id]=(stt[r.id]||0)+r.st});
   const rl=[...(q.rl||[]),Object.fromEntries(last.map(r=>[r.id,r.pt]))];
-  if(q.round<q.rounds)return sqSet({phase:'reveal',last,tot,stt,rl});
+  return sqSet({phase:'reveal',last,tot,stt,rl,...(q.round>=q.rounds?{fin:1}:{})})});
+const rlgFinal=()=>sqRun(async()=>{const q=S.sq,tot=q.tot,stt=q.stt,rl=q.rl;
   const ids=q.players.filter(i=>S.players[i]),ord=[...ids].sort((a,b)=>((tot[b]||0)-(tot[a]||0))||((stt[b]||0)-(stt[a]||0))),aw={},det={};
   const sc=i=>(tot[i]||0)+'|'+(stt[i]||0);let place=-1,prev=null;
   ord.forEach(id=>{if(sc(id)!==prev){place++;prev=sc(id)}if((tot[id]||0)>0)aw[id]=[10,6,3][place]??1;
@@ -728,7 +730,7 @@ setInterval(()=>{const q=S.sq;if(!q||!S.owner||location.hash==='#tv'||S.sqBusy)r
   if(q.phase==='intro'){if(e>=introS(q)*1000){if(q.type==='obj')sqRun(()=>sqSet({phase:'memo'}));else sqPlay()}return}
   if(q.phase==='memo'){if(e>=q.look*1000)sqPlay();return}
   if(q.phase==='closing'){if(e>=(q.type==='obj'?7500:2500)){if(q.type==='rlg')sqFinRlg();else if(q.type==='obj')objFin();else sqFinTug()}return}
-  if(q.phase==='reveal'){if(e>=(q.type==='tug'?6000:q.type==='reg'?11000:7000)){if(q.type==='dal')dalNext();else if(q.type==='tug')tugNext();else if(q.type==='rlg')rlgNext();else if(q.type==='reg')regNext();else marNext()}return}
+  if(q.phase==='reveal'){if(q.type==='rlg'&&q.fin){if(q.fin===1&&e>=8000)sqRun(()=>sqSet({fin:2,turn:(q.turn||0)+1}));else if(q.fin===2&&e>=5500)rlgFinal();return}if(e>=(q.type==='tug'?6000:q.type==='reg'?11000:7000)){if(q.type==='dal')dalNext();else if(q.type==='tug')tugNext();else if(q.type==='rlg')rlgNext();else if(q.type==='reg')regNext();else marNext()}return}
   if(q.phase!=='play')return;const A=sqActs();
   if(q.type==='rlg'){const A=rlA(q),P=RLG[q.round-1],live=q.players.filter(i=>S.players[i]&&!A.some(x=>x.id===i&&(x.out||x.done)));
     if(A.some(x=>x.done)||e>=q.dur*1000||!live.length){sqRun(()=>sqSet({phase:'closing'}));return}
@@ -803,7 +805,8 @@ const sqCard=mode=>{const q=S.sq;if(!q)return'';const c=el('div',{cls:'stage sq'
     return c}
   if(q.phase==='done'){add(c,el('div',{cls:'s'},q.type==='mar'?'Vincitori':'Classifica'),(q.head||[]).map(l=>el('p',{},l)),q.type==='mar'?marBoard(q):sqRanking(q),q.type==='obj'&&!tv?objRoom(false):'',q.type==='obj'?objKey():'');return c}
   if(q.type==='obj'){objCard(c,q,tv,pl);return c}
-  if(q.type==='rlg'&&q.phase==='reveal'){add(c,el('p',{style:'margin:0;color:#d4af37'},'Fine round '+q.round+' di '+q.rounds),...q.last.filter(r=>S.players[r.id]).slice(0,tv?8:10).map((r,i)=>el('div',{cls:'row',style:'justify-content:center'},(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+nm(r.id)+' — '+(r.out?'💥 eliminato ('+r.st+')':r.st+' tocchi')+' · +'+r.pt+' · tot '+(q.tot[r.id]||0))),el('p',{style:'margin-top:1em'},'⚡ Round '+(q.round+1)+': più difficile! Luci più rapide e traguardo a '+RLG[q.round].goal+'.'));if(pl&&!tv)add(c,el('p',{},'Il tuo totale: '+(q.tot[S.me]||0)+' punti'))}
+  if(q.type==='rlg'&&q.phase==='reveal'&&q.fin===2){add(c,el('p',{style:'margin:0;color:#d4af37'},'Fine della gara'),el('div',{cls:'s regp'},'🥁'),el('p',{cls:'regp',style:'font-size:1.4em'},'Ed ecco la classifica generale…'))}
+  else if(q.type==='rlg'&&q.phase==='reveal'){add(c,el('p',{style:'margin:0;color:#d4af37'},'Fine round '+q.round+' di '+q.rounds),...q.last.filter(r=>S.players[r.id]).slice(0,tv?8:10).map((r,i)=>el('div',{cls:'row',style:'justify-content:center'},(['🥇','🥈','🥉'][i]||(i+1)+'.')+' '+nm(r.id)+' — '+(r.out?'💥 eliminato ('+r.st+')':r.st+' tocchi')+' · +'+r.pt+' · tot '+(q.tot[r.id]||0))),q.fin?el('p',{style:'margin-top:1em'},'🥁 Tra poco la classifica generale…'):el('p',{style:'margin-top:1em'},'⚡ Round '+(q.round+1)+': più difficile! Luci più rapide e traguardo a '+RLG[q.round].goal+'.'));if(pl&&!tv)add(c,el('p',{},'Il tuo totale: '+(q.tot[S.me]||0)+' punti'))}
   else if(q.type==='rlg'){add(c,el('p',{style:'margin:0;color:#d4af37'},'Round '+q.round+' di '+q.rounds+' · '+'★'.repeat(q.round)+'☆'.repeat(q.rounds-q.round)),el('div',{cls:'sqlight '+(q.phase==='play'?q.light:'wait')},q.phase==='closing'?'⏳ Conteggio…':q.light==='green'?'🟢 VERDE — AVANTI':'🔴 ROSSO — FERMI'),el('div',{id:'sqt',cls:'sqt'},sqLabel()));
     if(pl){const m=sqMy();if(m.out)add(c,el('p',{cls:'sqbad'},'💥 Eliminato! Hai toccato con la luce rossa.'+(q.round<q.rounds?' Rigiochi nel prossimo round.':'')));
       else if(m.done)add(c,el('p',{},'🏁 Traguardo raggiunto! Aspetta il risultato.'));
@@ -970,7 +973,7 @@ function tvFx(){const g=S.game,t=S.tl,m=S.mp,r=S.rp,hot=g.phase==='verdict'||(t&
 function render(){
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&app.contains(a))return;
   if(S.ready<3||S.hold)return;
-  const tv=location.hash==='#tv';app.replaceChildren();app.className=tv?'tv':(S.sq&&S.sq.phase!=='done'&&(!S.owner||S.asPlayer)?'insq':'');document.body.classList.toggle('tv-on',tv);FX.set(tv);if(tv)tvFx();
+  const tv=location.hash==='#tv';app.replaceChildren();app.className=tv?'tv':[(S.sq&&S.sq.phase!=='done'&&(!S.owner||S.asPlayer)?'insq':''),((S.tl||S.mp||S.rp||S.sq)&&['lobby','play'].includes(S.game.phase)?'ingame':'')].join(' ').trim();document.body.classList.toggle('tv-on',tv);FX.set(tv);if(tv)tvFx();
   const k=[];
   if(location.hash==='#tv'){const gm=(S.tl||S.mp||S.rp||S.sq)&&['lobby','play'].includes(S.game.phase);
     if(gm)k.push(S.tl?tlCard('tv'):'',S.mp?mpCard('tv'):'',S.rp?rpCard('tv'):'',S.sq?sqCard('tv'):'');
