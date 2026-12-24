@@ -102,7 +102,6 @@ body.tv-on{background:radial-gradient(ellipse at 50% 0,#131d45,#04061a 48%,#000 
 /* telefono: durante un minigioco il gioco sale in alto e i pulsanti restano a portata di pollice */
 html{-webkit-text-size-adjust:100%}button,.tab{touch-action:manipulation}
 #app.insq{padding-top:6px}#app.insq h1{font-size:clamp(15px,4.8vw,22px);margin:0;filter:none;animation:none}#app.insq .ny,#app.insq .prize,#app.insq>.stage:not(.sq){display:none}
-#app.ingame>.stage:not(.sq){display:none}
 .sqpick{position:sticky;bottom:calc(8px + env(safe-area-inset-bottom,0px));z-index:6;background:#050818f2;padding:8px;border-radius:16px;margin-top:8px;box-shadow:0 -6px 14px #000a}
 @media (max-width:600px){.bridge{gap:4px;margin:6px auto}.tile{height:34px;line-height:34px;font-size:18px}.brow{grid-template-columns:28px 1fr 1fr 18px;gap:6px}.sqpick .sqbig{min-height:84px;font-size:24px}.sqbig.sm{min-width:56px;margin:3px;padding:8px 12px}}
 /* Capodanno chic: aurora oro/viola/blu, carte con bordo dorato, pulsanti che brillano, conto alla rovescia grande */
@@ -915,7 +914,7 @@ const register=()=>act(async()=>{const f=S.form;if(!f.name||!f.surname||!f.t1||!
 const vote=t=>act(async()=>{await S.db.doc('votes/'+S.me).set({round:S.game.round,target:t});S.voted=S.game.round+':'+t});
 
 // ---- viste ----
-function stage(){const g=S.game,e=el('div',{cls:'stage'+(g.phase==='suspense'?' pulse':'')}),T=(a,b)=>e.append(el('div',{cls:'k'},a),b?el('div',{cls:'s'},b):'');
+function stage(){const g=S.game;if((S.tl||S.mp||S.rp||S.sq)&&['lobby','play'].includes(g.phase)&&location.hash!=='#tv')return el('div',{style:'display:none'});const e=el('div',{cls:'stage'+(g.phase==='suspense'?' pulse':'')}),T=(a,b)=>e.append(el('div',{cls:'k'},a),b?el('div',{cls:'s'},b):'');
   const n=Object.keys(S.players).length;
   if(g.phase==='lobby')T('In attesa dei giocatori…',n+' iscritti');
   else if(g.phase==='play')T('La caccia al milionario è aperta','Osserva. Sospetta. Non fidarti.');
@@ -973,7 +972,7 @@ function tvFx(){const g=S.game,t=S.tl,m=S.mp,r=S.rp,hot=g.phase==='verdict'||(t&
 function render(){
   const a=document.activeElement;if(a&&/INPUT|TEXTAREA/.test(a.tagName)&&app.contains(a))return;
   if(S.ready<3||S.hold)return;
-  const tv=location.hash==='#tv';app.replaceChildren();app.className=tv?'tv':[(S.sq&&S.sq.phase!=='done'&&(!S.owner||S.asPlayer)?'insq':''),((S.tl||S.mp||S.rp||S.sq)&&['lobby','play'].includes(S.game.phase)?'ingame':'')].join(' ').trim();document.body.classList.toggle('tv-on',tv);FX.set(tv);if(tv)tvFx();
+  const tv=location.hash==='#tv';app.replaceChildren();app.className=tv?'tv':(S.sq&&S.sq.phase!=='done'&&(!S.owner||S.asPlayer)?'insq':'');document.body.classList.toggle('tv-on',tv);FX.set(tv);if(tv)tvFx();
   const k=[];
   if(location.hash==='#tv'){const gm=(S.tl||S.mp||S.rp||S.sq)&&['lobby','play'].includes(S.game.phase);
     if(gm)k.push(S.tl?tlCard('tv'):'',S.mp?mpCard('tv'):'',S.rp?rpCard('tv'):'',S.sq?sqCard('tv'):'');
