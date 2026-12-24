@@ -246,11 +246,11 @@ async function act(f){S.msg='';try{await f()}catch(e){S.msg='Errore: '+(e.code||
   db.collection('players').onSnapshot(s=>{S.players={};s.docs.forEach(d=>S.players[d.id]=d.data());S.ready|=1;render()});
   db.doc('game/state').onSnapshot(s=>{const o=S.game;S.game=s.exists?s.data():{phase:'lobby',round:0};if(S.game.phase==='lobby')S.voted='';if(S.game.phase==='suspense'&&(!o||o.phase!=='suspense'))S.suspAt=Date.now();if(S.game.phase==='ended'&&(!o||o.phase!=='ended'))S.endAt=Date.now();S.ready|=2;render()});
   db.doc('game/tl').onSnapshot(s=>{const o=S.tl;S.tl=s.exists?s.data():null;const t=S.tl;if(o&&!o.finished&&t&&t.finished)markPlayed('tl');
-    if(t&&t.texts&&(!o||o.n!==t.n))S.tlEnd=Date.now()+30000;
+    if(t&&t.intro&&(!o||o.n!==t.n))S.tlIntroAt=Date.now();if(t&&t.texts&&(!o||o.n!==t.n))S.tlEnd=Date.now()+30000;
     if(t&&t.revealed&&(!o||!o.revealed||o.n!==t.n))S.revSeen=Date.now();render()});
   db.doc('game/scores').onSnapshot(s=>{S.scores=s.exists?s.data():null;render()});
   db.doc('game/mpscores').onSnapshot(s=>{S.mpscores=s.exists?s.data():null;render()});
-  db.doc('game/rp').onSnapshot(s=>{const o=S.rp;S.rp=s.exists?s.data():null;const m=S.rp;if(o&&!o.finished&&m&&m.finished)markPlayed('rp');if(m&&m.text&&(!o||o.n!==m.n))S.rpEnd=Date.now()+20000;if(m&&m.revealed&&(!o||!o.revealed||o.n!==m.n))S.rpSeen=Date.now();render()});
+  db.doc('game/rp').onSnapshot(s=>{const o=S.rp;S.rp=s.exists?s.data():null;const m=S.rp;if(o&&!o.finished&&m&&m.finished)markPlayed('rp');if(m&&m.intro&&(!o||o.n!==m.n))S.rpIntroAt=Date.now();if(m&&m.text&&(!o||o.n!==m.n))S.rpEnd=Date.now()+20000;if(m&&m.revealed&&(!o||!o.revealed||o.n!==m.n))S.rpSeen=Date.now();render()});
   db.doc('game/rpscores').onSnapshot(s=>{S.rpscores=s.exists?s.data():null;render()});
   db.doc('game/mp').onSnapshot(s=>{const o=S.mp;S.mp=s.exists?s.data():null;const m=S.mp;if(o&&!o.finished&&m&&m.finished)markPlayed('mp');if(m&&m.intro&&(!o||o.n!==m.n))S.mpIntroAt=Date.now();if(m&&m.q&&(!o||o.n!==m.n))S.mpEnd=Date.now()+20000;if(m&&m.revealed&&(!o||!o.revealed||o.n!==m.n))S.mpSeen=Date.now();render()});
   db.doc('pre/'+S.me).onSnapshot(s=>{S.pre=s.exists?s.data():null;objRefresh();if(S.sq&&S.sq.type==='reg')render()});
@@ -281,11 +281,13 @@ async function act(f){S.msg='';try{await f()}catch(e){S.msg='Errore: '+(e.code||
 })();
 addEventListener('hashchange',render);
 setInterval(()=>{if(S.game&&((S.game.phase==='ended'&&Date.now()-(S.endAt||0)<14000)||(S.game.phase==='suspense'&&Date.now()-(S.suspAt||0)<6600)))render()},500);
-setInterval(()=>{const t=S.tl;if(!t||t.finished||!t.texts)return;
+setInterval(()=>{const t=S.tl;if(t&&t.intro&&!t.finished){const left=Math.max(0,Math.ceil(((S.tlIntroAt||Date.now())+t.introS*1000-Date.now())/1000)),e=document.getElementById('tli');if(e)e.textContent='Si parte tra '+left+' s…';
+    if(S.owner&&location.hash!=='#tv'&&left<=0&&S.tls&&S.tls.order&&S.tlLk!=='i'+t.n){S.tlLk='i'+t.n;act(()=>tlBegin(S.tls.order,0,Date.now()))}return}
+  if(!t||t.finished||!t.texts)return;
   const left=Math.ceil(((S.tlEnd||0)-Date.now())/1000),e=document.getElementById('tlt');
   if(e)e.textContent=t.revealed?'':left>0?'⏱ '+left+' s':'Tempo scaduto';
   if(S.owner&&location.hash!=='#tv'){const key=t.n+':'+(t.revealed?1:0);
-    if(!t.revealed&&left<=0&&S.tls&&S.lk!==key){S.lk=key;tlReveal()}
+    if(!t.revealed&&left<=0&&S.tls&&S.lk!==key){S.lk=key;tlRevS()}
     else if(t.revealed&&S.revSeen&&Date.now()>S.revSeen+8000&&S.tls&&S.lk!==key){S.lk=key;tlNext()}}
   else if(!t.revealed&&left<=0&&S.tlRend!==t.n){S.tlRend=t.n;render()}},1000);
 setInterval(()=>{const m=S.mp;if(m&&m.intro&&!m.finished){const left=Math.max(0,Math.ceil(((S.mpIntroAt||Date.now())+m.introS*1000-Date.now())/1000)),e=document.getElementById('mpi');if(e)e.textContent='Si parte tra '+left+' s…';
@@ -293,14 +295,16 @@ setInterval(()=>{const m=S.mp;if(m&&m.intro&&!m.finished){const left=Math.max(0,
   if(!m||m.finished||!m.q)return;const left=Math.ceil(((S.mpEnd||0)-Date.now())/1000),e=document.getElementById('mpt');
   if(e)e.textContent=m.revealed?'':left>0?'⏱ '+left+' s':'Tempo scaduto';
   if(S.owner&&location.hash!=='#tv'){const key=m.n+':'+(m.revealed?1:0);
-    if(!m.revealed&&left<=0&&S.mpLk!==key){S.mpLk=key;mpReveal()}
-    else if(m.revealed&&S.mps&&S.mpSeen&&Date.now()>S.mpSeen+7000&&S.mpLk!==key){S.mpLk=key;mpNext()}}
+    if(!m.revealed&&left<=0&&S.mpLk!==key){S.mpLk=key;mpRevS()}
+    else if(m.revealed&&S.mps&&S.mpSeen&&Date.now()>S.mpSeen+8000&&S.mpLk!==key){S.mpLk=key;mpNext()}}
   else if(!m.revealed&&left<=0&&S.mpRend!==m.n){S.mpRend=m.n;render()}},1000);
-setInterval(()=>{const m=S.rp;if(!m||m.finished||!m.text)return;const left=Math.ceil(((S.rpEnd||0)-Date.now())/1000),e=document.getElementById('rpt');
+setInterval(()=>{const m=S.rp;if(m&&m.intro&&!m.finished){const left=Math.max(0,Math.ceil(((S.rpIntroAt||Date.now())+m.introS*1000-Date.now())/1000)),e=document.getElementById('rpi');if(e)e.textContent='Si parte tra '+left+' s…';
+    if(S.owner&&location.hash!=='#tv'&&left<=0&&S.rps&&S.rps.order&&S.rpLk!=='i'+m.n){S.rpLk='i'+m.n;act(()=>rpBegin(S.rps.order,0,Date.now(),[]))}return}
+  if(!m||m.finished||!m.text)return;const left=Math.ceil(((S.rpEnd||0)-Date.now())/1000),e=document.getElementById('rpt');
   if(e)e.textContent=m.revealed?'':left>0?'⏱ '+left+' s':'Tempo scaduto';
   if(S.owner&&location.hash!=='#tv'){const key=m.n+':'+(m.revealed?1:0);
-    if(!m.revealed&&left<=0&&S.rps&&S.rpLk!==key){S.rpLk=key;rpReveal()}
-    else if(m.revealed&&S.rpSeen&&Date.now()>S.rpSeen+7000&&S.rps&&S.rpLk!==key){S.rpLk=key;rpNext()}}
+    if(!m.revealed&&left<=0&&S.rps&&S.rpLk!==key){S.rpLk=key;rpRevS()}
+    else if(m.revealed&&S.rpSeen&&Date.now()>S.rpSeen+8000&&S.rps&&S.rpLk!==key){S.rpLk=key;rpNext()}}
   else if(!m.revealed&&left<=0&&S.rpRend!==m.n){S.rpRend=m.n;render()}},1000);
 
 // ---- logica di gioco (solo organizzatore) ----
@@ -414,9 +418,9 @@ const tlBegin=async(order,i,n)=>{const id=order[i],p=(await S.db.doc('profiles/'
 const tlStart2=()=>act(async()=>{if(busyBlock('tl'))return;const s=await S.db.collection('profiles').get(),ok=s.docs.filter(d=>{const p=d.data();return S.players[d.id]&&p.t1&&p.t2&&p.lie}).map(d=>d.id).sort(()=>Math.random()-.5);
   if(!ok.length){S.msg='Nessun giocatore ha compilato le tre affermazioni.';return}
   const sk=Object.keys(S.players).filter(i=>!ok.includes(i));
-  await S.db.doc('game/scores').set({pts:{}});await tlBegin(ok,0,Date.now());
+  await S.db.doc('game/scores').set({pts:{}});const n=Date.now();await sdoc2().set({n,order:ok,i:0});await S.db.doc('game/tl').set({n,intro:true,introS:introGen(TLR+' '+TLT),i:0,total:ok.length});
   if(sk.length)S.msg='Esclusi perché senza affermazioni: '+sk.map(nm).join(', ')});
-const tlNext=()=>act(async()=>{const s=S.tls;if(s.i+1<s.order.length)await tlBegin(s.order,s.i+1,S.tl.n+1);else await S.db.doc('game/tl').set({n:S.tl.n,finished:true})});
+const tlNext=()=>act(async()=>{const s=S.tls;if(s.i+1<s.order.length)await tlBegin(s.order,s.i+1,S.tl.n+1);else if(!S.tl.finSus){await S.db.doc('game/tl').set({...S.tl,finSus:true});setTimeout(()=>{if(S.tl&&S.tl.finSus&&!S.tl.finished)tlFinish()},5000)}});
 const tlFinish=()=>act(()=>S.db.doc('game/tl').set({n:S.tl.n,finished:true}));
 const QS=['si addormenta prima di mezzanotte','fa la figuraccia più grande al karaoke','scrive a un ex alle 00:01','arriva in ritardo al proprio matrimonio','finisce a ballare sul tavolo','dimentica dove ha parcheggiato','racconta i segreti degli altri dopo il terzo bicchiere','si commuove durante il brindisi','non rispetta nemmeno un proposito entro il 2 gennaio','compra qualcosa di inutile online alle 3 di notte','bara a un gioco da tavolo','si innamora di qualcuno stasera','diventa milionario davvero','ha una vita segreta da rockstar'];
 const mpList=()=>S.mpq?S.mpq.items:QS;
@@ -429,7 +433,7 @@ const mpReveal=()=>act(async()=>{const m=S.mp,c={},vs=S.mpv.filter(v=>v.n===m.n&
     hit=vs.filter(v=>top.includes(v.pick)).map(v=>v.id),pts={...((S.mpscores&&S.mpscores.pts)||{})};hit.forEach(i=>pts[i]=(pts[i]||0)+MPP);
   await S.db.doc('game/mpscores').set({pts});
   await S.db.doc('game/mp').set({...m,revealed:true,winner:w,res:e.slice(0,4).map(([i,x])=>nm(i)+' '+x),pw:hit.map(i=>nm(i)),recap:[...(m.recap||[]),{q:m.q,w}]})});
-const mpNext=()=>act(async()=>{const m=S.mp,sx=S.mps;if(m.i+1<m.total&&sx)await mpBegin(sx.order,m.i+1,m.n+1,m.recap);else if(m.i+1<m.total)return;else await S.db.doc('game/mp').set({n:m.n,finished:true,recap:m.recap})});
+const mpNext=()=>act(async()=>{const m=S.mp,sx=S.mps;if(m.i+1<m.total&&sx)await mpBegin(sx.order,m.i+1,m.n+1,m.recap);else if(m.i+1<m.total)return;else if(!m.finSus){await S.db.doc('game/mp').set({...m,finSus:true});setTimeout(()=>{if(S.mp&&S.mp.finSus&&!S.mp.finished)mpFinish()},5000)}});
 const mpFinish=()=>act(()=>S.db.doc('game/mp').set({n:S.mp.n,finished:true,recap:S.mp.recap||[]}));
 const mpClose=()=>act(async()=>{await S.db.doc('game/mp').delete();await S.db.doc('secrets/mp').delete().catch(()=>0)});
 const mpSim=()=>act(async()=>{const m=S.mp,ids=Object.keys(S.players);for(const id of ids.filter(i=>S.players[i].test))await S.db.doc('mpvotes/'+id).set({n:m.n,pick:rnd(ids)})});
@@ -437,14 +441,20 @@ const introEls=(rules,setup,pts)=>[el('p',{},rules),el('p',{style:'color:#d4af37
 const MPR='Compare una frase “Chi è più probabile che…” e tutti votano in segreto un giocatore, anche se stessi. Il più votato vince la domanda. Le risposte e il passaggio alla domanda successiva sono automatici.';
 const MPT='chi vota il giocatore più votato prende '+MPP+' punti; se i più votati sono a pari voti prendono i punti i votanti di tutti loro.';
 const mpIntroS=()=>Math.min(30,Math.max(8,Math.round(((MPR+' '+MPT).split(/\s+/).length)/3)+4));
+const introGen=t=>Math.min(30,Math.max(8,Math.round(t.split(/\s+/).length/3)+4));
+const TLR='Compare il nome di un giocatore con tre affermazioni su di lui: due vere e una falsa. Tutti votano in segreto quella che pensano sia la bugia (tranne chi le ha scritte). La risposta e il passaggio al giocatore successivo sono automatici.';
+const TLT='indovinare la bugia 10 punti (bonus rapidità +3, +2, +1 ai primi tre); chi scrive la bugia prende 3 punti per ogni persona ingannata.';
+const RPR='Compare in forma anonima un buon proposito per il 2027: tutti, tranne chi l’ha scritto, votano in segreto chi pensano sia l’autore. La risposta e il passaggio al successivo sono automatici.';
+const RPT='indovinare chi l’ha scritto 10 punti; chi l’ha scritto prende 3 punti per ogni persona ingannata.';
+const introLeft=(at,sec)=>Math.max(0,Math.ceil(((at||Date.now())+sec*1000-Date.now())/1000));
 const ptsLine=t=>el('p',{style:'font-size:13px;color:#7be0a8;margin:6px 0'},'🏅 PUNTI: '+t);
 const mpCard=mode=>{const m=S.mp;if(!m)return'';
   if(m.finished)return el('div',{cls:'stage'},el('div',{cls:'k'},'🎉 Il verdetto della serata 🎉'),(m.recap||[]).map(r=>el('div',{cls:'row',style:'justify-content:center'},'…'+r.q+' → '+r.w)),rankP(S.mpscores&&S.mpscores.pts,true));
   if(m.intro)return el('div',{cls:'stage'},el('div',{cls:'k'},'Chi è più probabile che…'),...introEls(MPR,m.total+' domande · 20 secondi per votare ogni domanda',MPT),el('div',{id:'mpi',cls:'sqt'},'Si parte tra '+Math.max(0,Math.ceil(((S.mpIntroAt||Date.now())+m.introS*1000-Date.now())/1000))+' s…'));
-  const can=mode==='p'&&!m.revealed&&Date.now()<(S.mpEnd||0);
-  return el('div',{cls:'stage'},el('div',{cls:'k'},'Chi è più probabile che…'),el('div',{cls:'s'},m.q+'?'),el('div',{id:'mpt',style:'font-size:22px'},m.revealed?'':'⏱ 20 s'),ptsLine('si vota in segreto un giocatore (anche te stesso). Chi ha votato il più votato prende '+MPP+' punti; in caso di parità di voti prendono i punti i votanti di tutti i più votati.'),
+  const can=mode==='p'&&!m.revealed&&!m.sus&&Date.now()<(S.mpEnd||0);
+  return el('div',{cls:'stage'},el('div',{cls:'k'},'Chi è più probabile che…'),el('div',{cls:'s'},m.q+'?'),el('div',{id:'mpt',style:'font-size:22px'},m.revealed?'':'⏱ 20 s'),m.sus&&!m.revealed?el('p',{cls:'regp',style:'font-size:1.3em;color:#d4af37'},'🥁 Ecco il più votato…'):'',ptsLine('si vota in segreto un giocatore (anche te stesso). Chi ha votato il più votato prende '+MPP+' punti; in caso di parità di voti prendono i punti i votanti di tutti i più votati.'),
     can?Object.keys(S.players).map(i=>el('button',{cls:'btn'+(S.mppick===m.n+':'+i?' sel':''),style:'margin:4px',on:{click:()=>mpVote(i)}},S.players[i].avatar+' '+nm(i))):'',
-    m.revealed?[el('p',{},'Il più votato: '+m.winner),el('p',{style:'font-size:14px'},(m.res||[]).join(' · ')),(m.pw||[]).length?el('p',{style:'font-size:14px;color:#7be0a8'},'+'+MPP+' punti a: '+m.pw.join(', ')):el('p',{style:'font-size:14px'},'Nessuno ha preso punti'),rankP(S.mpscores&&S.mpscores.pts,false)]:'')};
+    m.revealed?[el('p',{},'Il più votato: '+m.winner),el('p',{style:'font-size:14px'},(m.res||[]).join(' · ')),(m.pw||[]).length?el('p',{style:'font-size:14px;color:#7be0a8'},'+'+MPP+' punti a: '+m.pw.join(', ')):el('p',{style:'font-size:14px'},'Nessuno ha preso punti'),rankP(S.mpscores&&S.mpscores.pts,false),m.finSus?el('p',{cls:'regp',style:'font-size:1.2em;color:#d4af37'},'🥁 Tra poco il verdetto della serata…'):'']:'')};
 const cleanQ=t=>(t||'').trim().replace(/\?+$/,'').replace(/^chi è più probabile che…?\s*/i,'').trim();
 const mqSave=it=>S.db.doc('secrets/mpq').set({items:it});
 const mqAdd=()=>act(async()=>{const d=S.draft._mq||{},t=cleanQ(d.t);if(!t)return;d.t='';await mqSave([...mpList(),t])});
@@ -460,25 +470,27 @@ const rpBegin=async(order,i,n,recap)=>{const id=order[i],p=(await S.db.doc('prof
   await S.db.doc('game/rp').set({n,i,total:order.length,text:p.res,revealed:false,recap})};
 const rpStart=()=>act(async()=>{if(busyBlock('rp'))return;const s=await S.db.collection('profiles').get(),ok=s.docs.filter(d=>S.players[d.id]&&(d.data()||{}).res).map(d=>d.id).sort(()=>Math.random()-.5);
   if(!ok.length){S.msg='Nessun giocatore ha scritto il buon proposito.';return}
-  await S.db.doc('game/rpscores').set({pts:{}});await rpBegin(ok,0,Date.now(),[])});
+  await S.db.doc('game/rpscores').set({pts:{}});const n=Date.now();await S.db.doc('secrets/rp').set({n,order:ok,i:0});await S.db.doc('game/rp').set({n,intro:true,introS:introGen(RPR+' '+RPT),i:0,total:ok.length,recap:[]})});
 const rpVote=id=>act(async()=>{const n=S.rp.n;await S.db.doc('rpvotes/'+S.me).set({n,pick:id});S.rppick=n+':'+id});
 const rpReveal=()=>act(async()=>{const m=S.rp,s=S.rps,pts={...((S.rpscores&&S.rpscores.pts)||{})},add=(id,p)=>pts[id]=(pts[id]||0)+p,w=[];
   S.rpv.filter(v=>v.n===m.n&&S.players[v.id]&&v.id!==s.target).forEach(v=>{if(v.pick===s.target){add(v.id,10);w.push(nm(v.id))}else add(s.target,3)});
   await S.db.doc('game/rpscores').set({pts});
   await S.db.doc('game/rp').set({...m,revealed:true,author:nm(s.target),winners:w,recap:[...(m.recap||[]),{t:m.text,a:nm(s.target)}]})});
-const rpNext=()=>act(async()=>{const m=S.rp,s=S.rps;if(m.i+1<m.total)await rpBegin(s.order,m.i+1,m.n+1,m.recap);else await S.db.doc('game/rp').set({n:m.n,finished:true,recap:m.recap})});
+const rpNext=()=>act(async()=>{const m=S.rp,s=S.rps;if(m.i+1<m.total)await rpBegin(s.order,m.i+1,m.n+1,m.recap);else if(!m.finSus){await S.db.doc('game/rp').set({...m,finSus:true});setTimeout(()=>{if(S.rp&&S.rp.finSus&&!S.rp.finished)rpFinish()},5000)}});
 const rpFinish=()=>act(()=>S.db.doc('game/rp').set({n:S.rp.n,finished:true,recap:S.rp.recap||[]}));
+const revS=(k,path,fn)=>()=>act(async()=>{const m=S[k];if(!m||m.revealed||S.susLk===k+m.n)return;S.susLk=k+m.n;await S.db.doc(path).set({...m,sus:true});setTimeout(()=>{if(S[k]&&!S[k].revealed&&S[k].n===m.n)fn()},3200)});
 const rpClose=()=>act(async()=>{await S.db.doc('game/rp').delete();await S.db.doc('secrets/rp').delete()});
 const rpSim=()=>act(async()=>{const m=S.rp,ids=Object.keys(S.players);for(const id of ids.filter(i=>S.players[i].test))await S.db.doc('rpvotes/'+id).set({n:m.n,pick:rnd(ids.filter(x=>x!==id))})});
 const rankP=(pts,fin)=>{const e=Object.entries(pts||{}).filter(([i])=>S.players[i]).sort((a,b)=>b[1]-a[1]);if(!e.length)return'';
   return el('div',{cls:fin?'stage':''},el('div',{cls:'k'},fin?'🏆 Classifica finale 🏆':'Classifica'),e.map(([i,x],j)=>el('div',{cls:'row',style:'justify-content:center;font-size:1.1em'},(['🥇','🥈','🥉'][j]||(j+1)+'.')+' '+nm(i)+' — '+x+' pt')))};
 const rpCard=mode=>{const m=S.rp;if(!m)return'';
+  if(m.intro)return el('div',{cls:'stage'},el('div',{cls:'k'},'Buoni propositi 2027'),...introEls(RPR,m.total+' propositi · 20 secondi per votare ogni proposito',RPT),el('div',{id:'rpi',cls:'sqt'},'Si parte tra '+introLeft(S.rpIntroAt,m.introS)+' s…'));
   if(m.finished)return el('div',{cls:'stage'},el('div',{cls:'k'},'Buoni propositi 2027'),(m.recap||[]).map(r=>el('div',{cls:'row',style:'justify-content:center'},'“'+r.t+'” → '+r.a)),rankP(S.rpscores&&S.rpscores.pts,true));
-  const mine=mode==='p'&&S.myRes&&S.myRes===m.text,can=mode==='p'&&!mine&&!m.revealed&&Date.now()<(S.rpEnd||0);
-  return el('div',{cls:'stage'},el('div',{cls:'k'},'Buoni propositi 2027'),el('div',{cls:'s'},'“'+m.text+'”'),el('p',{},m.revealed?'':'Chi l’ha scritto?'),ptsLine('indovinare chi l’ha scritto 10 punti; chi l’ha scritto prende 3 punti per ogni persona ingannata.'),el('div',{id:'rpt',style:'font-size:22px'},m.revealed?'':'⏱ 20 s'),
+  const mine=mode==='p'&&S.myRes&&S.myRes===m.text,can=mode==='p'&&!mine&&!m.revealed&&!m.sus&&Date.now()<(S.rpEnd||0);
+  return el('div',{cls:'stage'},el('div',{cls:'k'},'Buoni propositi 2027'),el('div',{cls:'s'},'“'+m.text+'”'),el('p',{},m.revealed?'':'Chi l’ha scritto?'),ptsLine('indovinare chi l’ha scritto 10 punti; chi l’ha scritto prende 3 punti per ogni persona ingannata.'),el('div',{id:'rpt',style:'font-size:22px'},m.revealed?'':'⏱ 20 s'),m.sus&&!m.revealed?el('p',{cls:'regp',style:'font-size:1.3em;color:#d4af37'},'🥁 Ecco chi l’ha scritto…'):'',
     mine&&!m.revealed?el('p',{},'È il tuo proposito! Gli altri stanno cercando di indovinare…'):'',
     can?Object.keys(S.players).filter(i=>i!==S.me).map(i=>el('button',{cls:'btn'+(S.rppick===m.n+':'+i?' sel':''),style:'margin:4px',on:{click:()=>rpVote(i)}},S.players[i].avatar+' '+nm(i))):'',
-    m.revealed?[el('p',{},'L’ha scritto: '+m.author),el('p',{style:'font-size:14px'},'Hanno indovinato: '+((m.winners||[]).join(', ')||'nessuno')),rankP(S.rpscores&&S.rpscores.pts,false)]:'')};
+    m.revealed?[el('p',{},'L’ha scritto: '+m.author),el('p',{style:'font-size:14px'},'Hanno indovinato: '+((m.winners||[]).join(', ')||'nessuno')),rankP(S.rpscores&&S.rpscores.pts,false),m.finSus?el('p',{cls:'regp',style:'font-size:1.2em;color:#d4af37'},'🥁 Tra poco il riepilogo finale…'):'']:'')};
 // ---- Giochi del calamaro ----
 const SQN={rlg:'Luce rossa, luce verde',glass:'Ponte di vetro',tug:'Tiro alla fune',mar:'Biglie',reg:'Il regalo',min:'Mingle',dal:'Dalgona',obj:'Gioco finale: la cameretta'};
 const SQI={rlg:'🚦',glass:'🌉',tug:'🪢',mar:'🎱',reg:'🎁',min:'🚪',dal:'🍪',obj:'🧸'};
@@ -716,20 +728,28 @@ const marAct=(o,lab)=>act(async()=>{const q=S.sq,m=sqMy();m.mr=q.round;m.mc=lab;
 const drawAct=o=>act(async()=>{const q=S.sq;await S.db.doc('sqact/'+S.me).set({g:q.gid,turn:q.turn,...o});S.my={...sqMy(),dt:q.turn}});
 const glassAct=side=>act(async()=>{const q=S.sq,m=sqMy();m.gt=q.turn;await S.db.doc('sqact/'+S.me).set({g:q.gid,turn:q.turn,side})});
 const introS=q=>q.type==='tug'?q.pre:Math.min(30,Math.max(8,Math.round(((SQD[q.type]||'').split(/\s+/).length)/3)+4));
+const sqSusOn=q=>{if(!q)return false;const e=Date.now()-(S.sqAt||0);return(q.phase==='reveal'&&!q.fin&&['dal','tug','mar','rlg'].includes(q.type)&&e<3000)||(q.phase==='done'&&['dal','tug','mar'].includes(q.type)&&e<3500)};
+const sqStat=q=>{const p=[];if(q.round&&q.rounds)p.push('Round '+q.round+' di '+q.rounds);else if(q.round)p.push('Round '+q.round);
+  if(Array.isArray(q.alive))p.push('in gioco: '+q.alive.filter(i=>S.players[i]).length);
+  if(q.type==='tug'&&q.wins)p.push(SQT[0]+' '+q.wins[0]+' – '+q.wins[1]+' '+SQT[1]);
+  const l=sqLabel();if(l)p.push(l);
+  if(sqSusOn(q))p.push('🥁 suspense sugli schermi');
+  else if(q.phase==='reveal'){const e=(Date.now()-(S.sqAt||0))/1000,w=q.type==='rlg'&&q.fin===1?8:q.type==='rlg'&&q.fin===2?5.5:q.type==='reg'?11:8+(['dal','tug','mar','rlg'].includes(q.type)?3:0);p.push('si prosegue tra '+Math.max(0,Math.ceil(w-e))+' s')}
+  return p.join(' · ')};
 const sqLabel=()=>{const q=S.sq;if(!q)return'';const e=(Date.now()-(S.sqAt||0))/1000,r=t=>Math.max(0,Math.ceil(t-e));
   if(q.phase==='draw')return'⏱ '+r(q.draw&&q.draw.drawn==null?15:20)+' s';
   if(q.phase==='intro')return'Si parte tra '+r(introS(q))+' s…';
   if(q.phase==='memo')return'👀 Memorizza! ⏱ '+r(q.look)+' s';
   if(q.phase==='play'){if(q.type==='reg'){if(q.step==='give')return'⏱ '+r(q.dur)+' s';if(q.step==='guess'){const t=r(q.gdur||300);return'⏱ '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}return''}if(q.type==='obj'){const t=r(q.dur);return'⏱ '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}if(q.type==='dal')return'';if(q.type==='min')return q.round?(r(q.dur)>0?'⏱ '+r(q.dur)+' s':'⏰ TEMPO!'):'';return'⏱ '+r(q.dur)+' s'}
   if(q.phase==='closing')return'Conteggio…';return''};
-setInterval(()=>{const e=document.getElementById('sqt');if(e)e.textContent=sqLabel();const a=document.getElementById('sqta');if(a)a.textContent=sqLabel();if(S.owner&&S.sq&&S.sq.type==='min'){const r=minRun(S.sq);if(S.minRunSeen!==r){S.minRunSeen=r;render()}}},250);
+setInterval(()=>{const e=document.getElementById('sqt');if(e)e.textContent=sqLabel();const z=document.getElementById('sqsa');if(z&&S.sq)z.textContent=sqStat(S.sq);if(S.sq||S.susSq){const sx=sqSusOn(S.sq);if(sx!==S.susSq){S.susSq=sx;render()}}const a=document.getElementById('sqta');if(a)a.textContent=sqLabel();if(S.owner&&S.sq&&S.sq.type==='min'){const r=minRun(S.sq);if(S.minRunSeen!==r){S.minRunSeen=r;render()}}},250);
 setInterval(()=>{const q=S.sq;if(!q||!S.owner||location.hash==='#tv'||S.sqBusy)return;const e=Date.now()-(S.sqAt||0);
   if(q.phase==='draw'){const d=q.draw,cur=d.ord[d.i],a=sqActs().find(x=>x.id===cur&&x.turn===q.turn);
     if(d.drawn==null){if((a&&a.draw)||e>=15000||!S.players[cur])glassDraw()}else if((a&&a.assign)||e>=20000||!S.players[cur])glassAssign(a&&a.assign);return}
   if(q.phase==='intro'){if(e>=introS(q)*1000){if(q.type==='obj')sqRun(()=>sqSet({phase:'memo'}));else sqPlay()}return}
   if(q.phase==='memo'){if(e>=q.look*1000)sqPlay();return}
   if(q.phase==='closing'){if(e>=(q.type==='obj'?7500:2500)){if(q.type==='rlg')sqFinRlg();else if(q.type==='obj')objFin();else sqFinTug()}return}
-  if(q.phase==='reveal'){if(q.type==='rlg'&&q.fin){if(q.fin===1&&e>=8000)sqRun(()=>sqSet({fin:2,turn:(q.turn||0)+1}));else if(q.fin===2&&e>=5500)rlgFinal();return}if(e>=(q.type==='tug'?6000:q.type==='reg'?11000:7000)){if(q.type==='dal')dalNext();else if(q.type==='tug')tugNext();else if(q.type==='rlg')rlgNext();else if(q.type==='reg')regNext();else marNext()}return}
+  if(q.phase==='reveal'){if(q.type==='rlg'&&q.fin){if(q.fin===1&&e>=8000)sqRun(()=>sqSet({fin:2,turn:(q.turn||0)+1}));else if(q.fin===2&&e>=5500)rlgFinal();return}if(e>=(q.type==='reg'?11000:8000+(['dal','tug','mar','rlg'].includes(q.type)?3000:0))){if(q.type==='dal')dalNext();else if(q.type==='tug')tugNext();else if(q.type==='rlg')rlgNext();else if(q.type==='reg')regNext();else marNext()}return}
   if(q.phase!=='play')return;const A=sqActs();
   if(q.type==='rlg'){const A=rlA(q),P=RLG[q.round-1],live=q.players.filter(i=>S.players[i]&&!A.some(x=>x.id===i&&(x.out||x.done)));
     if(A.some(x=>x.done)||e>=q.dur*1000||!live.length){sqRun(()=>sqSet({phase:'closing'}));return}
@@ -787,6 +807,7 @@ const sqSetup=q=>{const t=q.type,m=n=>n%60?n+' secondi':n/60+(n===60?' minuto':'
 const sqIntro=q=>{const [rules,pts]=(SQD[q.type]||'').split(/\s*PUNTI:\s*/);return [el('p',{},rules.trim()),el('p',{style:'color:#d4af37;font-weight:700'},'⚙️ '+sqSetup(q)),pts?el('p',{style:'color:#7be0a8'},'🏅 PUNTI: '+pts.trim()):'']};
 const sqCard=mode=>{const q=S.sq;if(!q)return'';const c=el('div',{cls:'stage sq'}),tv=mode==='tv',pl=mode==='p'&&!!S.players[S.me];
   add(c,el('div',{cls:'k'},SQI[q.type]+' '+SQN[q.type]));
+  if(sqSusOn(q)){add(c,el('div',{cls:'s regp'},'🥁'),el('p',{cls:'regp',style:'font-size:1.4em'},q.phase==='done'?'Ed ecco la classifica…':'Ed ecco il risultato…'));return c}
   if(q.phase==='draw'){const d=q.draw,cur=d.ord[d.i],m=sqMy();
     add(c,el('p',{},'Sorteggio delle posizioni di partenza ('+q.rows+' file)'),el('div',{id:'sqt',cls:'sqt'},sqLabel()));
     if(S.players[cur]){if(d.drawn==null)add(c,el('p',{},'🎲 '+S.players[cur].avatar+' '+nm(cur)+' sta per lanciare il dado…'));else add(c,el('p',{},'🎲 '+nm(cur)+' ha lanciato il dado:'),el('div',{cls:'s'},'Posizione '+d.drawn),el('p',{},nm(cur)+' sceglie a chi assegnarla…'))}
@@ -870,6 +891,7 @@ const sqAdmin=(B,P,lh_)=>{const q=S.sq;return Object.keys(SQN).map(t=>{const c=e
   if(!q||q.type!==t){add(c,el('p',{style:'font-size:14px'},SQD[t]),B('Avvia il gioco',()=>sqStart(t),P==='lobby'||!!q||!!busyOther('sq'),''),(q||busyOther('sq'))?el('p',{style:'font-size:13px;color:#ff8a8a'},'C’è già un gioco in corso o in classifica: chiudilo prima (Nascondi o Interrompi).'):lh_);return c}
   const ph={draw:'sorteggio delle posizioni',intro:'in partenza',play:'in corso',closing:'conteggio',reveal:'rivelazione',done:'concluso'}[q.phase];
   add(c,el('p',{},SQI[t]+' '+ph));
+  if(t!=='min')add(c,el('p',{id:'sqsa',style:'font-size:13px;color:#cbbd8f;margin:2px 0 8px'},sqStat(q)));
   if(t==='glass'&&S.sqs&&S.sqs.gid===q.gid)add(c,el('p',{style:'font-size:13px;color:#ff8a8a'},'Solo per te, percorso sicuro (fila 1→'+S.sqs.safe.length+'): '+S.sqs.safe.map(x=>x?'Destra':'Sinistra').join(' · ')));
   if(t==='mar'&&(q.phase==='play'||q.phase==='reveal'))add(c,B('Concludi il gioco ora',marEnd,0,'ghost'),el('p',{style:'font-size:12px;color:#cbbd8f'},'Il gioco continua da solo finché ci sono coppie con biglie: concludilo quando vuoi tu.'));
   if(t==='reg'&&q.phase==='play'&&S.sqs&&S.sqs.gid===q.gid)add(c,el('p',{style:'font-size:13px;color:#ff8a8a'},'Solo per te: il regalo lo dà '+nm(S.sqs.giver)+(q.step==='guess'?' → a '+nm(q.recv):'')));
@@ -884,21 +906,24 @@ const sqAdmin=(B,P,lh_)=>{const q=S.sq;return Object.keys(SQN).map(t=>{const c=e
       el('select',{onchange:e=>{d.n=+e.target.value},style:'background:#080d26;color:#f2ead3;border:1px solid #d4af3755;border-radius:8px;padding:8px;margin:0 8px'},Array.from({length:mx-1},(_,i)=>i+2).map(n=>el('option',{value:n,selected:n===d.n},'Gruppi da '+n))),
       el('div',{},B('▶ Avvia round',minRound,al<2||minRun(q)),B('Concludi e assegna i punti',minFin,0,'ghost')));
     q.alive.filter(i=>S.players[i]).forEach(i=>add(c,el('div',{cls:'row'},el('span',{cls:'n'},S.players[i].avatar+' '+nm(i)),B('Fuori',()=>minOut(i),0,'ghost sm'))))}
-  if((q.phase==='play'||q.phase==='draw')&&t!=='min'&&q.players.some(i=>S.players[i]&&S.players[i].test))add(c,B('Simula i giocatori di prova',sqSim,0,'ghost sm'));
+  if(S.testMode&&(q.phase==='play'||q.phase==='draw')&&t!=='min'&&q.players.some(i=>S.players[i]&&S.players[i].test))add(c,B('Simula i giocatori di prova',sqSim,0,'ghost sm'));
   if(q.phase==='done')add(c,(q.head||[]).map(l=>el('p',{style:'font-size:13px'},l)),q.type==='mar'?marBoard(q):sqRanking(q));
   add(c,B(q.phase==='done'?'Nascondi':'Interrompi',sqClose,0,'ghost'));return c})};
 const sqFlush=()=>{if(S.sq&&(S.sq.type==='rlg'||S.sq.type==='tug'))sqPost()};
 const lh=()=>S.game.phase==='lobby'?el('p',{style:'font-size:13px;color:#ff8a8a'},'Disponibile dopo l’avvio della partita.'):'';
 const fillTests=()=>act(async()=>{
   for(const id of Object.keys(S.players).filter(i=>S.players[i].test)){const p=S.players[id];await S.db.doc('profiles/'+id).set({name:p.name,surname:p.surname,...testProfile()})}S.prof={}});
+const tlRevS=revS('tl','game/tl',tlReveal),mpRevS=revS('mp','game/mp',mpReveal),rpRevS=revS('rp','game/rp',rpReveal);
 const tlSim=()=>act(async()=>{const t=S.tl;let k=0;for(const id of Object.keys(S.players).filter(i=>S.players[i].test&&i!==t.target))await S.db.doc('tlvotes/'+id).set({n:t.n,pick:Math.floor(Math.random()*3),ts:Date.now()+(k++)})});
 const rank=fin=>{const e=Object.entries((S.scores&&S.scores.pts)||{}).filter(([i])=>S.players[i]).sort((a,b)=>b[1]-a[1]);if(!e.length)return'';
   return el('div',{cls:fin?'stage':''},el('div',{cls:'k'},fin?'🏆 Classifica finale 🏆':'Classifica'),e.map(([i,x],j)=>el('div',{cls:'row',style:'justify-content:center;font-size:1.1em'},(['🥇','🥈','🥉'][j]||(j+1)+'.')+' '+nm(i)+' — '+x+' pt')))};
-const tlCard=mode=>{const t=S.tl;if(!t)return'';if(t.finished)return rank(true);const can=mode==='p'&&t.target!==S.me&&!t.revealed&&Date.now()<(S.tlEnd||0);
-  return el('div',{cls:'stage'},el('div',{cls:'k'},'Due verità e una bugia'),el('div',{cls:'s'},t.name),el('div',{id:'tlt',style:'font-size:22px'},t.revealed?'':'⏱ 30 s'),el('p',{},t.revealed?'La bugia era…':'Quale affermazione è FALSA?'),ptsLine('indovinare la bugia 10 punti (bonus rapidità +3, +2, +1 ai primi tre); chi scrive la bugia prende 3 punti per ogni persona ingannata.'),
+const tlCard=mode=>{const t=S.tl;if(!t)return'';if(t.finished)return rank(true);
+  if(t.intro)return el('div',{cls:'stage'},el('div',{cls:'k'},'Due verità e una bugia'),...introEls(TLR,t.total+' giocatori · 30 secondi per rispondere a ciascuno',TLT),el('div',{id:'tli',cls:'sqt'},'Si parte tra '+introLeft(S.tlIntroAt,t.introS)+' s…'));
+  const can=mode==='p'&&t.target!==S.me&&!t.revealed&&!t.sus&&Date.now()<(S.tlEnd||0);
+  return el('div',{cls:'stage'},el('div',{cls:'k'},'Due verità e una bugia'),el('div',{cls:'s'},t.name),el('div',{id:'tlt',style:'font-size:22px'},t.revealed?'':'⏱ 30 s'),t.sus&&!t.revealed?el('p',{cls:'regp',style:'font-size:1.3em;color:#d4af37'},'🥁 Ecco la risposta…'):'',el('p',{},t.revealed?'La bugia era…':'Quale affermazione è FALSA?'),ptsLine('indovinare la bugia 10 punti (bonus rapidità +3, +2, +1 ai primi tre); chi scrive la bugia prende 3 punti per ogni persona ingannata.'),
     t.texts.map((x,i)=>{const lab=(t.revealed?(i===t.lie?'❌ ':'✅ '):(i+1)+'. ')+x;
       return can?el('button',{cls:'btn'+(S.tlpick===t.n+':'+i?' sel':''),style:'display:block;width:100%;margin:6px 0',on:{click:()=>tlVote(i)}},lab):el('div',{cls:'row',style:'justify-content:center'+(t.revealed&&i===t.lie?';color:#ff8a8a':'')},lab)}),
-    t.revealed?el('p',{},'Hanno indovinato: '+((t.winners||[]).join(', ')||'nessuno')):'',t.revealed?rank(false):'',
+    t.revealed?el('p',{},'Hanno indovinato: '+((t.winners||[]).join(', ')||'nessuno')):'',t.revealed?rank(false):'',t.finSus?el('p',{cls:'regp',style:'font-size:1.2em;color:#d4af37'},'🥁 Tra poco la classifica finale…'):'',
     mode==='p'&&t.target===S.me&&!t.revealed?el('p',{},'Stanno cercando di indovinare la tua bugia…'):'')};
 const saveProf=()=>act(async()=>{const f=S.pf||{};if(!f.name||!f.surname||!f.t1||!f.t2||!f.lie||!f.res){S.msg='Compila nome, cognome, il buon proposito e le tre affermazioni (due vere e una falsa).';return}
   await S.db.doc('profiles/'+S.me).set({...f});S.myProf={...f};S.myRes=f.res;
@@ -1039,9 +1064,12 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
   if(P==='verdict')add(c,B('Torna al gioco',back));
   if(s&&P!=='ended')add(c,S.confirmEnd?[el('p',{},'Concludere e rivelare il milionario a tutti?'),B('Sì, concludi',conclude),B('Annulla',()=>{S.confirmEnd=false;render()},0,'ghost')]:B('CONCLUDI LA PARTITA',()=>{S.confirmEnd=true;render()},0,'ghost'));
   const T=el('div',{cls:'row'},el('small',{},'Prove: '));
-  if(P==='lobby')add(T,B('+ 5 giocatori di prova',addTests,0,'ghost sm'),B('Togli i giocatori di prova',delTests,0,'ghost sm'));
-  if(P==='voting')add(T,B('Simula i voti dei giocatori di prova',simVotes,0,'ghost sm'));
-  if(Object.values(S.players).some(p=>p.test))add(T,B('Compila affermazioni di prova',fillTests,0,'ghost sm'));
+  const hasT=Object.values(S.players).some(p=>p.test);
+  add(T,B(S.testMode?'🧪 Modalità prova: accesa':'🧪 Modalità prova',()=>{S.testMode=!S.testMode;render()},0,'ghost sm'));
+  if(S.testMode&&P==='lobby')add(T,B('+ 5 giocatori di prova',addTests,0,'ghost sm'));
+  if(P==='lobby'&&(S.testMode||hasT))add(T,B('Togli i giocatori di prova',delTests,0,'ghost sm'));
+  if(S.testMode&&P==='voting')add(T,B('Simula i voti dei giocatori di prova',simVotes,0,'ghost sm'));
+  if(S.testMode&&hasT)add(T,B('Compila affermazioni di prova',fillTests,0,'ghost sm'));
   add(T,S.confirmReset?B('Conferma azzeramento',()=>{S.confirmReset=false;reset()},0,'ghost sm'):B('Azzera partita',()=>{S.confirmReset=true;render()},0,'ghost sm'));
   add(c,T);k.push(c);
   if(s&&P!=='ended'){const mid=s.millionaire,ms=S.mis[mid],rq=S.mreq[mid],d=S.draft._ms=S.draft._ms||{t:'',b:'double'},
@@ -1070,14 +1098,15 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
     if(!items.length)add(pc,B('Aggiungi tutti i minigiochi del sito',plSeed,0,'ghost sm'));
     k.push(pc)}
   {const tc=el('div',{cls:'card'},el('h3',{},'Gioco: due verità e una bugia'),playedTag('tl'));tc._g='tl';
-    if(!S.tl)add(tc,el('p',{style:'font-size:14px'},'Parte per tutti i giocatori, uno alla volta in ordine casuale, 30 secondi a domanda (poi la risposta compare da sola e dopo 8 secondi si passa al giocatore successivo: tieni aperta questa pagina). Punti: indovinare 10 (bonus rapidità +3, +2, +1 ai primi tre), ingannare qualcuno 3.'),B('Avvia il gioco',tlStart2,P==='lobby'||!!busyOther('tl')),busyNote('tl'),lh());
+    if(!S.tl)add(tc,el('p',{style:'font-size:14px'},'Parte per tutti i giocatori, uno alla volta in ordine casuale, 30 secondi a domanda (poi la risposta compare da sola e dopo 8 secondi si passa al giocatore successivo: tieni aperta questa pagina). Punti: indovinare 10 (bonus rapidità +3, +2, +1 ai primi tre), ingannare qualcuno 3. Prima di partire compare per alcuni secondi la spiegazione.'),B('Avvia il gioco',tlStart2,P==='lobby'||!!busyOther('tl')),busyNote('tl'),lh());
+    else if(S.tl.intro)add(tc,el('p',{},'In partenza: la spiegazione è in corso sugli schermi…'),B('Interrompi',tlClose,0,'ghost'));
     else{const nv=S.tlv.filter(v=>v.n===S.tl.n&&S.players[v.id]).length;
-      add(tc,el('p',{},S.tl.finished?'Gioco concluso.':'Giocatore '+(S.tl.i+1)+' di '+S.tl.total+': '+S.tl.name+' · risposte: '+nv+(S.tls?' · la bugia è la n. '+(S.tls.lie+1):'')),S.tl.finished?B('Nascondi la classifica',tlClose):[S.tl.revealed?B(S.tls&&S.tls.i+1<S.tls.order.length?'Prossimo giocatore':'Classifica finale',tlNext):[B('Simula risposte di prova',tlSim,0,'ghost'),B('Rivela la risposta',tlReveal)],B('Termina ora',tlFinish,0,'ghost')],tlCard('a'))}
+      add(tc,el('p',{},S.tl.finished?'Gioco concluso.':'Giocatore '+(S.tl.i+1)+' di '+S.tl.total+': '+S.tl.name+' · risposte: '+nv+(S.tls?' · la bugia è la n. '+(S.tls.lie+1):'')),S.tl.finished?B('Nascondi',tlClose):[S.tl.revealed?B(S.tls&&S.tls.i+1<S.tls.order.length?'Prossimo giocatore':'Classifica finale',tlNext):[S.testMode?B('Simula risposte di prova',tlSim,0,'ghost'):'',B('Rivela',tlRevS)],B('Interrompi',tlFinish,0,'ghost')],tlCard('a'))}
     k.push(tc)}
   {const mc=el('div',{cls:'card'},el('h3',{},'Gioco: chi è più probabile che…'),playedTag('mp'));mc._g='mp';
     if(!S.mp)add(mc,el('p',{style:'font-size:14px'},'10 domande divertenti, 20 secondi ciascuna: tutti votano un giocatore (anche se stessi). Risposta e passaggio alla successiva sono automatici (tieni aperta questa pagina). PUNTI: chi vota il giocatore più votato prende 5 punti (a pari voti prendono i punti i votanti di tutti i più votati). Si può votare anche se stessi. Prima di partire compare per alcuni secondi la spiegazione.'),B('Avvia il gioco',mpStart,P==='lobby'||!!busyOther('mp')),busyNote('mp'),lh());
-    else if(S.mp.intro)add(mc,el('p',{},'In partenza: la spiegazione è in corso sugli schermi…'),B('Termina ora',mpClose,0,'ghost'));
-    else add(mc,el('p',{},S.mp.finished?'Gioco concluso.':'Domanda '+(S.mp.i+1)+' di '+S.mp.total+' · risposte: '+S.mpv.filter(v=>v.n===S.mp.n&&S.players[v.id]).length),S.mp.finished?B('Nascondi',mpClose):[S.mp.revealed?B(S.mp.i+1<S.mp.total?'Prossima domanda':'Riepilogo finale',mpNext):[B('Simula voti di prova',mpSim,0,'ghost'),B('Rivela',mpReveal)],B('Termina ora',mpFinish,0,'ghost')],mpCard('a'));
+    else if(S.mp.intro)add(mc,el('p',{},'In partenza: la spiegazione è in corso sugli schermi…'),B('Interrompi',mpClose,0,'ghost'));
+    else add(mc,el('p',{},S.mp.finished?'Gioco concluso.':'Domanda '+(S.mp.i+1)+' di '+S.mp.total+' · risposte: '+S.mpv.filter(v=>v.n===S.mp.n&&S.players[v.id]).length),S.mp.finished?B('Nascondi',mpClose):[S.mp.revealed?B(S.mp.i+1<S.mp.total?'Prossima domanda':'Riepilogo finale',mpNext):[S.testMode?B('Simula voti di prova',mpSim,0,'ghost'):'',B('Rivela',mpRevS)],B('Interrompi',mpFinish,0,'ghost')],mpCard('a'));
     const l=mpList(),d=S.draft._mq=S.draft._mq||{t:''},qc=el('div',{style:'margin-top:14px;padding-top:12px;border-top:1px solid #d4af3744'},el('h3',{style:'font-size:16px'},'✏️ Frasi del gioco'));
     add(qc,el('p',{style:'font-size:13px'},l.length+' frasi'+(S.mpq?' (personalizzate)':' (quelle di base)')+'. Ogni partita ne pesca fino a 10 a caso. Le modifiche valgono dalla partita successiva.'),B(S.mpOpen?'Chiudi l’elenco':'Modifica le frasi',()=>{S.mpOpen=!S.mpOpen;S.edit=null;render()},0,'ghost sm'));
     if(S.mpOpen){l.forEach((q,i)=>{const ed=S.edit==='mq:'+i;add(qc,el('div',{cls:'row'},ed?[editRow(t=>mqEdit(i,t)),B('Salva',()=>mqEdit(i,S.draft._ed.t),0,'sm'),B('Annulla',stopEdit,0,'ghost sm')]:[el('span',{cls:'n'},'…'+q),B('✎',()=>startEdit('mq:'+i,q),0,'ghost sm'),B('✕',()=>mqDel(i),0,'ghost sm')]))});
@@ -1085,8 +1114,9 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
       if(S.mpq)add(qc,S.confirmMq?[el('p',{style:'font-size:13px'},'Ripristinare le frasi di base? Perdi le tue modifiche.'),B('Sì, ripristina',mqReset,0,'sm'),B('Annulla',()=>{S.confirmMq=false;render()},0,'ghost sm')]:B('Ripristina le frasi di base',()=>{S.confirmMq=true;render()},0,'ghost sm'))}
     add(mc,qc);k.push(mc)}
   {const rc=el('div',{cls:'card'},el('h3',{},'Gioco: buoni propositi 2027'),playedTag('rp'));rc._g='rp';
-    if(!S.rp)add(rc,el('p',{style:'font-size:14px'},'Compare un proposito in forma anonima e gli altri devono indovinare chi l’ha scritto. 20 secondi a proposito, tutto automatico (tieni aperta questa pagina). Punti: indovinare 10, ingannare qualcuno 3.'),B('Avvia il gioco',rpStart,P==='lobby'||!!busyOther('rp')),busyNote('rp'),lh());
-    else add(rc,el('p',{},S.rp.finished?'Gioco concluso.':'Proposito '+(S.rp.i+1)+' di '+S.rp.total+(S.rps&&!S.rp.revealed?' · autore: '+nm(S.rps.target):'')+' · risposte: '+S.rpv.filter(v=>v.n===S.rp.n&&S.players[v.id]).length),S.rp.finished?B('Nascondi',rpClose):[S.rp.revealed?B(S.rp.i+1<S.rp.total?'Prossimo proposito':'Classifica finale',rpNext):[B('Simula risposte di prova',rpSim,0,'ghost'),B('Rivela',rpReveal)],B('Termina ora',rpFinish,0,'ghost')],rpCard('a'));
+    if(!S.rp)add(rc,el('p',{style:'font-size:14px'},'Compare un proposito in forma anonima e gli altri devono indovinare chi l’ha scritto. 20 secondi a proposito, tutto automatico (tieni aperta questa pagina). Punti: indovinare 10, ingannare qualcuno 3. Prima di partire compare per alcuni secondi la spiegazione.'),B('Avvia il gioco',rpStart,P==='lobby'||!!busyOther('rp')),busyNote('rp'),lh());
+    else if(S.rp.intro)add(rc,el('p',{},'In partenza: la spiegazione è in corso sugli schermi…'),B('Interrompi',rpClose,0,'ghost'));
+    else add(rc,el('p',{},S.rp.finished?'Gioco concluso.':'Proposito '+(S.rp.i+1)+' di '+S.rp.total+(S.rps&&!S.rp.revealed?' · autore: '+nm(S.rps.target):'')+' · risposte: '+S.rpv.filter(v=>v.n===S.rp.n&&S.players[v.id]).length),S.rp.finished?B('Nascondi',rpClose):[S.rp.revealed?B(S.rp.i+1<S.rp.total?'Prossimo proposito':'Classifica finale',rpNext):[S.testMode?B('Simula risposte di prova',rpSim,0,'ghost'):'',B('Rivela',rpRevS)],B('Interrompi',rpFinish,0,'ghost')],rpCard('a'));
     k.push(rc)}
   k.push(...sqAdmin(B,P,lh()));
   const LB=k.length;
@@ -1116,6 +1146,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
       IC={tl:'🤥',mp:'🤔',rp:'🥂',...SQI},NM={tl:GN.tl,mp:GN.mp,rp:GN.rp,...SQN},sel=act||(games.some(x=>x._g===S.gsel)?S.gsel:null),pos=out.indexOf(bar)+1;
     if(act)S.gsel=null;
     const blk=[];
+    blk.push(el('div',{style:'text-align:right'},B(S.testMode?'🧪 Modalità prova: accesa':'🧪 Modalità prova',()=>{S.testMode=!S.testMode;render()},0,'ghost sm')));
     if(sel){if(!act)blk.push(B('← Tutti i giochi',()=>{S.gsel=null;render();scrollTo(0,0)},0,'ghost sm'));else blk.push(el('p',{style:'text-align:center;color:#d4af37;margin:4px 0'},'▶ Gioco in corso: '+IC[act]+' '+NM[act]));blk.push(games.find(x=>x._g===sel))}
     else blk.push(el('div',{cls:'card'},el('h3',{},'🎲 Scegli un gioco'),el('div',{style:'display:grid;grid-template-columns:1fr 1fr;gap:8px'},
       Object.keys(NM).map(id=>el('button',{cls:'btn ghost',style:'margin:0;min-width:0;padding:12px 6px;font-size:14px',on:{click:()=>{S.gsel=id;render();scrollTo(0,0)}}},IC[id]+' '+NM[id]+(playedN(id)?' ✅':''))),
