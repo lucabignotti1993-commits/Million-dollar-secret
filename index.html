@@ -321,8 +321,8 @@ setInterval(()=>{const m=S.rp;if(m&&m.intro&&!m.finished){const left=Math.max(0,
 const start=()=>act(async()=>{const ids=Object.keys(S.players),m=rnd(ids);
   await sdoc().set({first:m,fname:nm(m),millionaire:m,eligible:ids,history:[],pending:null});
   await gset({phase:'play',round:0,candidates:null,verdictName:null,verdictResult:null,final:null,out:[],clues:[],catch:{}})});
-const startVote=()=>act(()=>gset({phase:'voting',round:(S.game.round||0)+1,candidates:null}));
-const pick=async(t,x)=>{await sdoc().update({pending:t});await gset({phase:'suspense',verdictName:nm(t),verdictResult:null,candidates:null,pend2:null,dstep:null,...(x||{})});S.tie=null};
+const startVote=()=>act(()=>gset({phase:'voting',round:(S.game.round||0)+1,candidates:null,dkeep:null,dneed:null}));
+const pick=async(t,x)=>{await sdoc().update({pending:t});await gset({phase:'suspense',verdictName:nm(t),verdictResult:null,candidates:null,pend2:null,dstep:null,dkeep:null,dneed:null,...(x||{})});S.tie=null;S.tieKeep=null;S.tieNeed=0;S.tieD=false};
 const closeVote=()=>act(async()=>{const g=S.game,ids=g.candidates||Object.keys(S.players).filter(i=>!(g.out||[]).includes(i)),c={};
   if(ksOn()){const kv=ksVote(ids);if(!kv){S.msg='Kill shot attivo: il milionario non ha ancora votato.';return}S.tie=null;await pick(kv.target);return}
   S.votes.filter(v=>v.round===g.round&&ids.includes(v.target)&&S.players[v.id]&&vOk(v.id)).forEach(v=>{c[v.target]=(c[v.target]||0)+(a0(v.id,'double')?2:1)});
@@ -333,15 +333,25 @@ const closeVote=()=>act(async()=>{const g=S.game,ids=g.candidates||Object.keys(S
   const max=Math.max(0,...Object.values(c));
   if(!max){S.msg='Nessun voto valido: attendi i giocatori.';return}
   const top=Object.keys(c).filter(k=>c[k]===max);
-  if(g.dbl&&!g.candidates&&ids.length>=4&&Object.keys(c).length>=2){
-    const grp={};Object.keys(c).forEach(i=>(grp[c[i]]=grp[c[i]]||[]).push(i));
-    const ch=[];let note='';
-    for(const v of Object.keys(grp).map(Number).sort((a,b)=>b-a)){const m=[...grp[v]].sort(()=>Math.random()-.5);if(ch.length+m.length<=2)ch.push(...m);else{ch.push(...m.slice(0,2-ch.length));note='Parità per l’ultimo posto tra '+grp[v].map(nm).join(', ')+': sorteggiato '+nm(ch[ch.length-1])+'.'}if(ch.length>=2)break}
-    S.tie=null;await pick(ch[0],{pend2:ch[1],dstep:1});if(note)S.msg=note;return}
-  if(top.length>1){S.tie=top;return}
+  if(g.dneed||(g.dbl&&!g.candidates&&ids.length>=4&&Object.keys(c).length>=2)){
+    await dbl2(c,g.dneed?(g.dkeep||[]):[],g.dneed||2,ids);return}
+  if(top.length>1){S.tie=top;S.tieKeep=[];S.tieNeed=1;S.tieD=false;return}
   await pick(top[0])});
-const runoff=()=>act(async()=>{const t=S.tie;S.tie=null;await gset({round:S.game.round+1,candidates:t})});
-const draw=()=>act(()=>pick(rnd(S.tie)));
+const tieDone=async ch=>{const d=S.tieD;S.tie=null;if(d&&ch.length>1)await pick(ch[0],{pend2:ch[1],dstep:1});else await pick(ch[0])};
+const dbl2=async(c,keep,need,ids)=>{const grp={};Object.keys(c).forEach(i=>(grp[c[i]]=grp[c[i]]||[]).push(i));
+  const ch=[...keep];
+  for(const v of Object.keys(grp).map(Number).sort((a,b)=>b-a)){const m=grp[v],left=need-(ch.length-keep.length);
+    if(m.length<=left)ch.push(...m);else{S.tie=m;S.tieKeep=ch;S.tieNeed=left;S.tieD=true;render();return}
+    if(ch.length-keep.length>=need)break}
+  const rest=ids.filter(i=>!ch.includes(i)).sort(()=>Math.random()-.5);while(ch.length-keep.length<need&&rest.length)ch.push(rest.shift());
+  S.tieD=true;await tieDone(ch)};
+const runoff=()=>act(async()=>{const t=S.tie,d=S.tieD;await gset({round:S.game.round+1,candidates:t,dkeep:d?(S.tieKeep||[]):null,dneed:d?(S.tieNeed||1):null});S.tie=null});
+const draw=()=>act(async()=>{const need=S.tieNeed||1,sh=[...S.tie].sort(()=>Math.random()-.5);await tieDone([...(S.tieKeep||[]),...sh.slice(0,need)])});
+const milTie=()=>act(async()=>{const m=S.sec&&S.sec.millionaire,v=S.votes.find(x=>x.id===m&&x.round===S.game.round),t=v&&S.tie.includes(v.target)?v.target:null;
+  if(!t){S.msg='Il milionario non ha votato uno dei giocatori in parità: usa lo spareggio o il sorteggio.';return}
+  const need=S.tieNeed||1,keep=[...(S.tieKeep||[]),t];
+  if(need<=1){await tieDone(keep);return}
+  S.tieKeep=keep;S.tie=S.tie.filter(x=>x!==t);S.tieNeed=need-1;S.msg='Il voto del milionario assegna una delle due eliminazioni a '+nm(t)+'. Per l’altra c’è ancora parità.'});
 const reveal=()=>act(async()=>{const s=S.sec,t=s.pending,hit=t===s.millionaire,eligible=s.eligible.filter(x=>x!==t&&x!==S.game.pend2);
   let m=s.millionaire,to=null;
   if(hit){if(eligible.length){m=rnd(eligible);to=m}else S.msg='Nessun giocatore eleggibile: il milione resta a '+nm(m)+'.'}
@@ -1083,7 +1093,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
   if(P==='lobby')add(c,B('Avvia la partita ed estrai il milionario',start,n<3),el('p',{},n<3?'Servono almeno 3 iscritti.':n+' iscritti.'));
   if(P==='play')add(c,B('Avvia votazione',startVote));
   if(P==='voting'){add(c,el('p',{},'Hanno votato '+vc+' su '+(g.candidates?n:n)+(evMode()==='only'?' (contano solo i voti degli eliminati)':evMode()==='all'?'':S.votes.filter(v=>v.round===g.round&&S.players[v.id]&&(g.out||[]).includes(v.id)).length?' (i voti degli eliminati non contano)':'')+(g.candidates?' (spareggio tra: '+g.candidates.map(nm).join(', ')+')':'')),B('Chiudi la votazione',closeVote));
-    if(S.tie)add(c,el('div',{cls:'msg'},'Parità tra: '+S.tie.map(nm).join(', ')+'.',el('br'),B('Votazione di spareggio',runoff),B('Sorteggio',draw,0,'ghost')))}
+    if(S.tie)add(c,el('div',{cls:'msg'},(S.tieD?'Parità per '+(S.tieNeed>1?'due posti':'un posto')+' da eliminato'+((S.tieKeep||[]).length?' (già eliminato: '+S.tieKeep.map(nm).join(', ')+')':'')+' tra: ':'Parità tra: ')+S.tie.map(nm).join(', ')+'.',el('br'),B('Votazione di spareggio',runoff),B('Voto del milionario',milTie,0,'ghost'),B('Sorteggio',draw,0,'ghost')))}
   if(P==='suspense')add(c,B('Rivela il verdetto',reveal,Date.now()-(S.suspAt||0)<6000));
   if(P==='verdict')add(c,B(g.pend2?'Prossima eliminazione (la seconda)':'Torna al gioco',back));
   if(s&&['play','voting'].includes(P))add(c,B('🗳️ Voti degli eliminati: '+evTxt[evMode()]+(g.evm==='only'&&evMode()==='all'?' (ancora nessun eliminato: contano tutti)':''),()=>act(()=>gset({evm:({off:'all',all:'only',only:'off'})[g.evm||'off']})),0,'ghost sm'),g.evm==='only'?el('p',{style:'font-size:13px;color:#cbbd8f'},'Finché non c’è almeno un eliminato, contano i voti di tutti.'):'',B(g.dbl?'⚔️ Eliminazione doppia: ATTIVA (tocca per spegnere)':'⚔️ Eliminazione doppia: spenta',()=>act(()=>gset({dbl:!g.dbl})),0,'ghost sm'),g.dbl?el('p',{style:'font-size:13px;color:#cbbd8f'},'Alla chiusura della votazione escono i due più votati, uno dopo l’altro (se restano almeno 4 giocatori votabili). Parità per l’ultimo posto: sorteggio. Con il Kill shot esce una persona sola.'):'');
