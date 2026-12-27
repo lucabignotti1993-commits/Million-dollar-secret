@@ -114,6 +114,7 @@ body.tv-on{background:radial-gradient(ellipse 55% 40% at 8% 6%,#4b1d6c88,transpa
 .stage{background:radial-gradient(ellipse at 50% 0,#d4af3724,transparent 65%),#05081ad9;box-shadow:inset 0 0 40px #d4af3718,0 0 30px #d4af3722}
 .ny{color:#f6dd85;text-shadow:0 0 12px #d4af37aa;letter-spacing:.34em}
 .pcd{text-align:center;color:#f6dd85;font-size:13px;letter-spacing:.12em;font-variant-numeric:tabular-nums;margin:-6px 0 10px;text-shadow:0 0 10px #d4af3766}
+#tvtm{position:fixed;top:1.5vh;right:2vw;z-index:9999;background:rgba(10,8,5,.93);border:2px solid #d4af37;border-radius:18px;padding:1vh 2vw;text-align:center;box-shadow:0 0 40px rgba(212,175,55,.35)}#tvtm .tl{color:#cbbd8f;font-size:1.6vw;letter-spacing:.2em}#tvtm .tn{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:6vw;color:#f6dd85;font-variant-numeric:tabular-nums;line-height:1.05}#tvtm.low .tn{color:#ff7a7a}#tvtm.end{border-color:#ff4d4d;animation:tmb .6s infinite alternate}#tvtm.end .tn,#tvtm.end .tl{color:#ff6b6b}@keyframes tmb{to{background:rgba(120,0,0,.93)}}
 .tvl{text-align:center;color:#cbbd8f;letter-spacing:.5em;font-size:1.4vw;margin-top:1.4vh}
 .tv .tvc{font-family:Cinzel,Georgia,serif;font-weight:800;font-size:6.2vw;letter-spacing:.06em;margin:.4vh 0 2vh;line-height:1.1;background:linear-gradient(90deg,#b8921f,#fff3b0,#b8921f,#fff3b0) 0 0/200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:sh 7s linear infinite;filter:drop-shadow(0 0 1.6vw #d4af3788)}
 .tv .tvt{background:linear-gradient(#162055e6,#0a1030e6);border:1px solid #d4af3777;box-shadow:0 0 1.4vw #d4af3733,inset 0 1px 0 #f6dd8533}.tv .tva{filter:drop-shadow(0 0 .8vw #f6dd8566)}
@@ -229,6 +230,15 @@ const tag=id=>(S.game.out||[]).includes(id)?' 🚫':'';
 const add=(p,...k)=>{k.flat(Infinity).forEach(x=>x!=null&&x!==''&&p.append(x));return p};
 const rnd=a=>a[Math.floor(Math.random()*a.length)];
 const gset=o=>S.db.doc('game/state').set({...S.game,...o});
+const tmStart=(sec,label)=>act(()=>gset({timer:{end:Date.now()+sec*1000,label:(label||'').trim(),dur:sec}}));
+const tmStop=()=>act(()=>gset({timer:null}));
+const tmAdd=()=>act(()=>{const t=S.game.timer;if(t)return gset({timer:{...t,end:Math.max(t.end,Date.now())+60000}})});
+const tmFmt=s=>{s=Math.max(0,s);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const tmTick=()=>{const t=S.game&&S.game.timer,left=t?Math.ceil((t.end-Date.now())/1000):0;let o=document.getElementById('tvtm');
+  const z=document.getElementById('tmo');if(z)z.textContent=t?(left>0?'In corso: '+tmFmt(left):'Tempo scaduto'):'';
+  if(location.hash!=='#tv'||!t||left<-10){if(o)o.remove();return}
+  if(!o){o=document.createElement('div');o.id='tvtm';o.innerHTML='<div class="tl"></div><div class="tn"></div>';document.body.append(o)}
+  o.className=left<=0?'end':left<=10?'low':'';o.firstChild.textContent=left<=0?'⏱ TEMPO SCADUTO':(t.label||'⏱ Timer');o.lastChild.textContent=tmFmt(left)};
 const sdoc=()=>S.db.doc('secrets/main');
 const syncRole=()=>{if(!S.owner||location.hash==='#tv')return;const m=(S.sec&&S.sec.millionaire)||null;if(S.roleId===m)return;S.roleId=m;
   for(const id of Object.keys(S.players))if(id!==m)S.db.doc('role/'+id).delete().catch(()=>0);
@@ -746,7 +756,7 @@ const sqLabel=()=>{const q=S.sq;if(!q)return'';const e=(Date.now()-(S.sqAt||0))/
   if(q.phase==='memo')return'👀 Memorizza! ⏱ '+r(q.look)+' s';
   if(q.phase==='play'){if(q.type==='reg'){if(q.step==='give')return'⏱ '+r(q.dur)+' s';if(q.step==='guess'){const t=r(q.gdur||300);return'⏱ '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}return''}if(q.type==='obj'){const t=r(q.dur);return'⏱ '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')}if(q.type==='dal')return'';if(q.type==='min')return q.round?(r(q.dur)>0?'⏱ '+r(q.dur)+' s':'⏰ TEMPO!'):'';return'⏱ '+r(q.dur)+' s'}
   if(q.phase==='closing')return'Conteggio…';return''};
-setInterval(()=>{const e=document.getElementById('sqt');if(e)e.textContent=sqLabel();const z=document.getElementById('sqsa');if(z&&S.sq)z.textContent=sqStat(S.sq);if(S.sq||S.susSq){const sx=sqSusOn(S.sq);if(sx!==S.susSq){S.susSq=sx;render()}}const a=document.getElementById('sqta');if(a)a.textContent=sqLabel();if(S.owner&&S.sq&&S.sq.type==='min'){const r=minRun(S.sq);if(S.minRunSeen!==r){S.minRunSeen=r;render()}}},250);
+setInterval(()=>{tmTick();const e=document.getElementById('sqt');if(e)e.textContent=sqLabel();const z=document.getElementById('sqsa');if(z&&S.sq)z.textContent=sqStat(S.sq);if(S.sq||S.susSq){const sx=sqSusOn(S.sq);if(sx!==S.susSq){S.susSq=sx;render()}}const a=document.getElementById('sqta');if(a)a.textContent=sqLabel();if(S.owner&&S.sq&&S.sq.type==='min'){const r=minRun(S.sq);if(S.minRunSeen!==r){S.minRunSeen=r;render()}}},250);
 setInterval(()=>{const q=S.sq;if(!q||!S.owner||location.hash==='#tv'||S.sqBusy)return;const e=Date.now()-(S.sqAt||0);
   if(q.phase==='draw'){const d=q.draw,cur=d.ord[d.i],a=sqActs().find(x=>x.id===cur&&x.turn===q.turn);
     if(d.drawn==null){if((a&&a.draw)||e>=15000||!S.players[cur])glassDraw()}else if((a&&a.assign)||e>=20000||!S.players[cur])glassAssign(a&&a.assign);return}
@@ -1096,6 +1106,13 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
     k.push(cc)}
   {const cb=catchBoard(0);if(cb)k.push(cb)}
   const LA=k.length;
+  {const t=S.game.timer,d=S.draft._tm=S.draft._tm||{m:'',l:''},tc=el('div',{cls:'card'},el('h3',{},'⏱ Timer sulla TV'));
+    add(tc,el('p',{style:'font-size:13px'},'Compare grande in alto a destra sulla TV, sopra qualsiasi schermata. A zero lampeggia «Tempo scaduto» per 10 secondi.'),
+      el('input',{placeholder:'Scritta sul timer (facoltativa), es. «Pausa drink»',value:d.l,oninput:e=>d.l=e.target.value}),
+      el('div',{cls:'row'},[[30,'30 s'],[60,'1 min'],[120,'2 min'],[180,'3 min'],[300,'5 min'],[600,'10 min']].map(([x,l])=>B(l,()=>tmStart(x,d.l),0,'sm'))),
+      el('input',{type:'number',min:0,step:'any',placeholder:'Oppure minuti a scelta (es. 1.5)',value:d.m,oninput:e=>d.m=e.target.value,style:'width:100%;margin-top:6px'}),B('Avvia',()=>{const m=parseFloat(d.m);if(m>0)tmStart(Math.round(m*60),d.l)},0,'sm'));
+    if(t)add(tc,el('p',{id:'tmo',style:'font-weight:700;color:#f6dd85'},''),B('+1 min',tmAdd,0,'ghost sm'),B('Ferma e togli dalla TV',tmStop,0,'sm'));
+    k.push(tc)}
   {const items=planItems(),d=S.draft._pl=S.draft._pl||{t:''},nxt=items.findIndex(x=>!x.done),pc=el('div',{cls:'card'},el('h3',{},'📋 Scaletta della serata (solo per te)'));
     items.forEach((x,i)=>{const ed=S.edit==='pl:'+x.k;add(pc,el('div',{cls:'row'},ed?[editRow(t=>plEdit(x.k,t)),B('Salva',()=>plEdit(x.k,S.draft._ed.t),0,'sm'),B('Annulla',stopEdit,0,'ghost sm')]:[el('input',{type:'number',min:1,max:items.length,value:i+1,'aria-label':'Posizione',style:'width:46px;flex:none;padding:4px 2px;text-align:center;margin:0',onchange:e=>plPos(x.k,e.target.value),onkeydown:e=>{if(e.key==='Enter')e.target.blur()}}),B(x.done?'✔':'○',()=>plToggle(x.k),0,'ghost sm'),el('span',{cls:'n',style:x.done?'text-decoration:line-through;opacity:.5':i===nxt?'color:#f6dd85;font-weight:700':''},(i===nxt?'▶ ':'')+x.t),B('✎',()=>startEdit('pl:'+x.k,x.t),0,'ghost sm'),B('↑',()=>plMove(x.k,-1),i===0,'ghost sm'),B('↓',()=>plMove(x.k,1),i===items.length-1,'ghost sm'),B('✕',()=>plDel(x.k),0,'ghost sm')]))});
     add(pc,el('input',{placeholder:'Aggiungi un gioco alla scaletta…',value:d.t,oninput:e=>d.t=e.target.value,onkeydown:e=>{if(e.key==='Enter'){d.t=e.target.value;plAdd()}}}),el('input',{type:'number',min:1,placeholder:'N° (vuoto = in fondo)',value:d.p||'',oninput:e=>d.p=e.target.value,style:'width:100%;margin-top:6px'}),B('Aggiungi',plAdd,0,'sm'));
