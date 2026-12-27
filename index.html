@@ -1095,7 +1095,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
   if(P==='lobby'&&(S.testMode||hasT))add(T,B('Togli i giocatori di prova',delTests,0,'ghost sm'));
   if(S.testMode&&P==='voting')add(T,B('Simula i voti dei giocatori di prova',simVotes,0,'ghost sm'));
   if(S.testMode&&hasT)add(T,B('Compila affermazioni di prova',fillTests,0,'ghost sm'));
-  add(T,S.confirmReset?B('Conferma azzeramento',()=>{S.confirmReset=false;reset()},0,'ghost sm'):B('Azzera partita',()=>{S.confirmReset=true;render()},0,'ghost sm'));
+  if(P!=='lobby')add(T,S.confirmReset?B('Conferma azzeramento',()=>{S.confirmReset=false;reset()},0,'ghost sm'):B('Azzera partita',()=>{S.confirmReset=true;render()},0,'ghost sm'));
   add(c,T);k.push(c);
   if(s&&P!=='ended'){const mid=s.millionaire,ms=S.mis[mid],rq=S.mreq[mid],d=S.draft._ms=S.draft._ms||{t:'',b:'double'},
       mc=el('div',{cls:'card secret'},el('h3',{},'🤫 Missione segreta del milionario'),el('p',{style:'font-size:14px'},'Milionario attuale: '+nm(mid)+'. La missione scompare dopo il verdetto.'));
