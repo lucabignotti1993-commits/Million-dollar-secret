@@ -995,7 +995,7 @@ const cluePub=()=>act(async()=>{const d=S.clueDraft;S.clueDraft=null;if(d&&S.sec
 const clueCustom=()=>act(async()=>{const d=S.draft._cl||{},t=(d.t||'').trim();if(!t)return;d.t='';await cluePush(t)});
 const clueDel=i=>act(()=>clueSet((S.game.clues||[]).filter((_,j)=>j!==i)));
 const clueBox=()=>{const c=S.game.clues||[];return c.length&&S.game.phase!=='ended'?el('div',{cls:'clues'},el('h3',{},'🔎 Indizi sul milionario'),el('ul',{},c.map(t=>el('li',{},t)))):''};
-const catchBoard=tv=>{const c=Object.entries(S.game.catch||{}).filter(([id,n])=>S.players[id]&&n>0).sort((a,b)=>b[1]-a[1]).slice(0,tv?5:10);if(!c.length)return'';
+const catchBoard=(tv,adm)=>{if(!adm&&S.game.phase!=='ended')return'';const c=Object.entries(S.game.catch||{}).filter(([id,n])=>S.players[id]&&n>0).sort((a,b)=>b[1]-a[1]).slice(0,tv?5:10);if(!c.length)return'';
   return el('div',{cls:'card catch'},el('h3',{},'🏅 Cacciatori di milionari'),c.map(([id,n],i)=>el('div',{cls:'row'},el('span',{style:'min-width:2em'},['🥇','🥈','🥉'][i]||(i+1)+'.'),el('span',{cls:'n'},S.players[id].avatar+' '+nm(id)),el('b',{},n+(n===1?' volta':' volte')))))};
 const head=()=>[el('h1',{},'MILLION DOLLAR SECRET'),el('div',{cls:'ny'},'🎆 CAPODANNO 2027 🎆'),el('div',{cls:'prize'},'🥂 1.000.000 € 🥂'),...(location.hash==='#tv'?[]:[el('div',{cls:'pcd',id:'pcd'})])];
 const legend=()=>(S.game.out||[]).length?el('p',{style:'text-align:center;font-size:14px;color:#cbbd8f;margin:4px 0'},'🚫 = non più votabile'):'';
@@ -1137,7 +1137,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
     if(dr)add(cc,el('div',{cls:'msg'},el('p',{style:'margin:0 0 6px;font-size:13px;color:#cbbd8f'},'Anteprima (solo per te, non è ancora sulla TV):'),el('b',{},dr.t),el('div',{},B('📺 Pubblica sulla TV',cluePub,0,'sm'),B('Scarta',()=>{S.clueDraft=null;render()},0,'ghost sm'))));
     cl.forEach((t,i)=>add(cc,el('div',{cls:'row'},el('span',{cls:'n'},'📺 '+t),B('✕',()=>clueDel(i),0,'ghost sm'))));
     k.push(cc)}
-  {const cb=catchBoard(0);if(cb)k.push(cb)}
+  {const cb=catchBoard(0,1);if(cb)k.push(cb)}
   const LA=k.length;
   {const t=S.game.timer,d=S.draft._tm=S.draft._tm||{m:'',l:''},tc=el('div',{cls:'card'},el('h3',{},'⏱ Timer sulla TV'));
     add(tc,el('p',{style:'font-size:13px'},'Compare grande in alto a destra sulla TV, sopra qualsiasi schermata. A zero lampeggia «Tempo scaduto» per 10 secondi.'),
