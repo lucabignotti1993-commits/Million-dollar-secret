@@ -1018,6 +1018,17 @@ const tvTick=()=>{const e=document.getElementById('tvc'),f=document.getElementBy
   if(d<=0){set(e,'🎆 BUON 2027! 🎆');set(f,'🎆 BUON 2027! 🎆');return}
   const s=Math.floor(d/1000),dd=Math.floor(s/86400),p=n=>String(n).padStart(2,'0'),t=(dd?dd+' g ':'')+p(Math.floor(s%86400/3600))+':'+p(Math.floor(s%3600/60))+':'+p(s%60);set(e,t);set(f,'✦ al 2027: '+t+' ✦')};
 setInterval(tvTick,1000);
+let fitBusy=0;
+const fitTV=()=>{const a=document.getElementById('app');if(!a)return;
+  if(location.hash!=='#tv'){if(a.style.zoom)a.style.zoom='';document.documentElement.style.overflow='';return}
+  document.documentElement.style.overflow='hidden';document.body.style.overflow='hidden';
+  a.style.zoom='';const H=window.innerHeight;let z=1;
+  for(let k=0;k<3;k++){const h=a.getBoundingClientRect().height;if(h<=H*.985)break;z=Math.max(.35,z*H*.975/h);a.style.zoom=z}
+  window.scrollTo(0,0)};
+const fitSoon=()=>{if(fitBusy)return;fitBusy=1;requestAnimationFrame(()=>{fitBusy=0;try{fitTV()}catch(e){}})};
+window.addEventListener('resize',fitSoon);window.addEventListener('hashchange',fitSoon);
+try{new MutationObserver(fitSoon).observe(document.getElementById('app'),{childList:true,subtree:true,characterData:true})}catch(e){}
+setInterval(fitSoon,1500);fitSoon();
 setInterval(()=>{if(S.ptab==='res'&&Date.now()-(S.ptabAt||0)>15000){S.ptab='game';render()}},1000);
 const tvHead=()=>[...head(),el('div',{cls:'tvl'},'✦  AL BRINDISI DI MEZZANOTTE  ✦'),el('div',{cls:'tvc',id:'tvc'})];
 const tvPlayers=()=>el('div',{cls:'tvp'+(Object.keys(S.players).length>16?' dense':'')},Object.entries(S.players).map(([id,p])=>el('div',{cls:'tvt'+((S.game.out||[]).includes(id)?' out':'')},el('div',{cls:'tva'},p.avatar),el('div',{cls:'tvn'},nm(id)+tag(id)))));
