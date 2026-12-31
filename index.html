@@ -321,7 +321,7 @@ setInterval(()=>{const m=S.rp;if(m&&m.intro&&!m.finished){const left=Math.max(0,
 const start=()=>act(async()=>{const ids=Object.keys(S.players),m=rnd(ids);
   await sdoc().set({first:m,fname:nm(m),millionaire:m,eligible:ids,history:[],pending:null});
   await gset({phase:'play',round:0,candidates:null,verdictName:null,verdictResult:null,final:null,out:[],clues:[],catch:{}})});
-const startVote=()=>act(()=>gset({phase:'voting',round:(S.game.round||0)+1,candidates:null,dkeep:null,dneed:null}));
+const startVote=()=>act(()=>gset({phase:'voting',round:(S.game.round||0)+1,candidates:null,dkeep:null,dneed:null,out0:[...(S.game.out||[])]}));
 const pick=async(t,x)=>{await sdoc().update({pending:t});await gset({phase:'suspense',verdictName:nm(t),verdictResult:null,candidates:null,pend2:null,dstep:null,dkeep:null,dneed:null,...(x||{})});S.tie=null;S.tieKeep=null;S.tieNeed=0;S.tieD=false};
 const closeVote=()=>act(async()=>{const g=S.game,ids=g.candidates||Object.keys(S.players).filter(i=>!(g.out||[]).includes(i)),c={};
   if(ksOn()){const kv=ksVote(ids);if(!kv){S.msg='Kill shot attivo: il milionario non ha ancora votato.';return}S.tie=null;await pick(kv.target);return}
@@ -391,8 +391,9 @@ const bdesc=t=>el('p',{style:'font-size:13px;color:#cbbd8f;margin:0 0 8px'},'ℹ
 const bl=id=>(S.bon[id]&&S.bon[id].list)||[];
 const ksOn=()=>Object.keys(S.players).some(i=>a0(i,'kill'));
 const ksVote=ids=>S.sec&&S.votes.find(v=>v.round===S.game.round&&v.id===S.sec.millionaire&&S.players[v.id]&&S.players[v.target]&&(!ids||ids.includes(v.target)));
-const evMode=()=>{const g=S.game,m=g.evm||'off';return m==='only'&&!(g.out||[]).length?'all':m};
-const vOk=id=>{const d=(S.game.out||[]).includes(id),m=evMode();return m==='all'||(m==='only'?d:!d)};
+const outB=()=>S.game.out0||S.game.out||[];
+const evMode=()=>{const g=S.game,m=g.evm||'off';return m==='only'&&!outB().length?'all':m};
+const vOk=id=>{const d=outB().includes(id),m=evMode();return m==='all'||(m==='only'?d:!d)};
 const evTxt={off:'non contano (come adesso)',all:'contano come gli altri',only:'contano solo i loro'};
 const a0=(id,t)=>bl(id).filter(b=>b.type===t&&!b.used).length;
 const giveBonus=(id,type,desc)=>act(async()=>{await S.db.doc('bonus/'+id).set({list:[...bl(id),{k:Date.now()+Math.random().toString(36).slice(2,6),type,desc:desc||'',used:false}]})});
