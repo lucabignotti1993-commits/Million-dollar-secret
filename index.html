@@ -256,7 +256,7 @@ async function act(f){S.msg='';try{await f()}catch(e){S.msg='Errore: '+(e.code||
   db.collection('players').onSnapshot(s=>{S.players={};s.docs.forEach(d=>S.players[d.id]=d.data());S.ready|=1;render()});
   db.doc('game/state').onSnapshot(s=>{const o=S.game;S.game=s.exists?s.data():{phase:'lobby',round:0};if(S.game.phase==='lobby')S.voted='';if(S.game.phase==='suspense'&&(!o||o.phase!=='suspense'))S.suspAt=Date.now();if(S.game.phase==='ended'&&(!o||o.phase!=='ended'))S.endAt=Date.now();S.ready|=2;render()});
   db.doc('game/tl').onSnapshot(s=>{const o=S.tl;S.tl=s.exists?s.data():null;const t=S.tl;if(o&&!o.finished&&t&&t.finished)markPlayed('tl');
-    if(t&&t.intro&&(!o||o.n!==t.n))S.tlIntroAt=Date.now();if(t&&t.texts&&(!o||o.n!==t.n))S.tlEnd=Date.now()+30000;
+    if(t&&t.intro&&(!o||o.n!==t.n))S.tlIntroAt=Date.now();if(t&&t.texts&&(!o||o.n!==t.n))S.tlEnd=Date.now()+20000;
     if(t&&t.revealed&&(!o||!o.revealed||o.n!==t.n))S.revSeen=Date.now();render()});
   db.doc('game/scores').onSnapshot(s=>{S.scores=s.exists?s.data():null;render()});
   db.doc('game/mpscores').onSnapshot(s=>{S.mpscores=s.exists?s.data():null;render()});
@@ -298,7 +298,7 @@ setInterval(()=>{const t=S.tl;if(t&&t.intro&&!t.finished){const left=Math.max(0,
   if(e)e.textContent=t.revealed?'':left>0?'⏱ '+left+' s':'Tempo scaduto';
   if(S.owner&&location.hash!=='#tv'){const key=t.n+':'+(t.revealed?1:0);
     if(!t.revealed&&left<=0&&S.tls&&S.lk!==key){S.lk=key;tlRevS()}
-    else if(t.revealed&&S.revSeen&&Date.now()>S.revSeen+8000&&S.tls&&S.lk!==key){S.lk=key;tlNext()}}
+    else if(t.revealed&&S.revSeen&&Date.now()>S.revSeen+5000&&S.tls&&S.lk!==key){S.lk=key;tlNext()}}
   else if(!t.revealed&&left<=0&&S.tlRend!==t.n){S.tlRend=t.n;render()}},1000);
 setInterval(()=>{const m=S.mp;if(m&&m.intro&&!m.finished){const left=Math.max(0,Math.ceil(((S.mpIntroAt||Date.now())+m.introS*1000-Date.now())/1000)),e=document.getElementById('mpi');if(e)e.textContent='Si parte tra '+left+' s…';
     if(S.owner&&location.hash!=='#tv'&&left<=0&&S.mps&&S.mps.order&&S.mpLk!=='i'+m.n){S.mpLk='i'+m.n;act(()=>mpBegin(S.mps.order,0,Date.now(),[]))}return}
@@ -343,10 +343,10 @@ const dbl2=async(c,keep,need,ids)=>{const grp={};Object.keys(c).forEach(i=>(grp[
   for(const v of Object.keys(grp).map(Number).sort((a,b)=>b-a)){const m=grp[v],left=need-(ch.length-keep.length);
     if(m.length<=left)ch.push(...m);else{S.tie=m;S.tieKeep=ch;S.tieNeed=left;S.tieD=true;render();return}
     if(ch.length-keep.length>=need)break}
-  const rest=ids.filter(i=>!ch.includes(i)).sort(()=>Math.random()-.5);while(ch.length-keep.length<need&&rest.length)ch.push(rest.shift());
+  const rest=ids.filter(i=>!ch.includes(i)).shuf();while(ch.length-keep.length<need&&rest.length)ch.push(rest.shift());
   S.tieD=true;await tieDone(ch)};
 const runoff=()=>act(async()=>{const t=S.tie,d=S.tieD;await gset({round:S.game.round+1,candidates:t,dkeep:d?(S.tieKeep||[]):null,dneed:d?(S.tieNeed||1):null});S.tie=null});
-const draw=()=>act(async()=>{const need=S.tieNeed||1,sh=[...S.tie].sort(()=>Math.random()-.5);await tieDone([...(S.tieKeep||[]),...sh.slice(0,need)])});
+const draw=()=>act(async()=>{const need=S.tieNeed||1,sh=[...S.tie].shuf();await tieDone([...(S.tieKeep||[]),...sh.slice(0,need)])});
 const milTie=()=>act(async()=>{const m=S.sec&&S.sec.millionaire,v=S.votes.find(x=>x.id===m&&x.round===S.game.round),t=v&&S.tie.includes(v.target)?v.target:null;
   if(!t){S.msg='Il milionario non ha votato uno dei giocatori in parità: usa lo spareggio o il sorteggio.';return}
   const need=S.tieNeed||1,keep=[...(S.tieKeep||[]),t];
@@ -371,7 +371,7 @@ const remove=id=>act(async()=>{await dropPlayerDocs(id);delete S.prof[id];
     if(had)S.msg=to?'Il milione era di un giocatore rimosso: ora è di '+nm(to)+'.':'Il milione era del giocatore rimosso e non ci sono altri giocatori eleggibili.'}});
 const showProf=id=>act(async()=>{S.open[id]=!S.open[id];if(S.open[id]&&!S.prof[id]){const d=await S.db.doc('profiles/'+id).get();S.prof[id]=d.data()||{}}});
 const TP={age:['24','27','31','35','42','29','38'],job:['Ingegnere','Insegnante','Infermiera','Grafico','Avvocato','Cuoco','Architetto','Fotografa'],city:['Milano','Roma','Torino','Bologna','Napoli','Firenze','Verona'],hobby:['Corsa e trekking','Cucina e vino','Fotografia','Videogiochi','Chitarra','Giardinaggio','Cinema e serie TV'],like:['Il caffè appena fatto','Le domeniche senza programmi','Il mare d’inverno','La pizza con gli amici','I film di Natale'],hate:['Chi arriva in ritardo','Il rumore del gesso sulla lavagna','Le email a fine giornata','Il coriandolo che non va più via','Il caldo d’estate'],fun:['Sa fare la ruota','Ha pianto guardando un cartone animato','Ha un gatto che si chiama Ministro','Ha visitato 15 paesi','Non sa fischiare'],secret:['Ho paura dei piccioni','Ho perso la patente una volta e non l’ho detto a nessuno','Canto sotto la doccia con un microfono finto','Ho una collezione segreta di peluche','Ho scritto una poesia per un ex e non l’ho mai spedita'],res:['Fare più sport','Imparare a cucinare','Viaggiare di più','Meno ore al telefono','Svegliarmi presto','Leggere un libro al mese','Risparmiare di più','Imparare una lingua'],tf:['Ho visitato 12 paesi','So suonare il pianoforte','Ho un fratello gemello','Ho vissuto un anno all’estero','Parlo tre lingue','Ho incontrato un attore famoso','Ho un tatuaggio nascosto','Ho paura delle farfalle','Ho vinto una gara di ballo','Ho scalato una montagna','Non ho mai mangiato il sushi','Ho lavorato in un circo','Ho una collezione di 200 cappelli','Ho cucinato per un ristorante stellato']};
-const testProfile=()=>{const [t1,t2,lie]=[...TP.tf].sort(()=>Math.random()-.5);return{age:rnd(TP.age),job:rnd(TP.job),city:rnd(TP.city),hobby:rnd(TP.hobby),like:rnd(TP.like),hate:rnd(TP.hate),fun:rnd(TP.fun),res:rnd(TP.res),t1,t2,lie,secret:rnd(TP.secret)}};
+const testProfile=()=>{const [t1,t2,lie]=[...TP.tf].shuf();return{age:rnd(TP.age),job:rnd(TP.job),city:rnd(TP.city),hobby:rnd(TP.hobby),like:rnd(TP.like),hate:rnd(TP.hate),fun:rnd(TP.fun),res:rnd(TP.res),t1,t2,lie,secret:rnd(TP.secret)}};
 const addTests=()=>act(async()=>{const N=['Marco Rossi','Giulia Bianchi','Luca Verdi','Sara Neri','Paolo Gallo'];for(let i=0;i<N.length;i++){const[a,b]=N[i].split(' ');await S.db.doc('players/test'+i).set({name:a,surname:b,avatar:AV[i+3],test:true});await S.db.doc('profiles/test'+i).set({name:a,surname:b,...testProfile()})}S.prof={}});
 const delTests=()=>act(async()=>{for(const id of Object.keys(S.players).filter(i=>S.players[i].test))await dropPlayerDocs(id);S.prof={}});
 const dropPlayerDocs=async id=>{for(const p of['players','profiles','votes','tlvotes','mpvotes','rpvotes','bonus','inbox','mission','mreq','sqact','role','pre'])await S.db.doc(p+'/'+id).delete().catch(()=>0)};
@@ -445,10 +445,10 @@ const tlReveal=()=>act(async()=>{const t=S.tl,lie=S.tls.lie,vs=S.tlv.filter(v=>v
 const tlClose=()=>act(async()=>{await S.db.doc('game/tl').delete();await sdoc2().delete()});
 const tlVote=i=>act(async()=>{const n=S.tl.n;await S.db.doc('tlvotes/'+S.me).set({n,pick:i,ts:Date.now()});S.tlpick=n+':'+i});
 const tlBegin=async(order,i,n)=>{const id=order[i],p=(await S.db.doc('profiles/'+id).get()).data()||{};
-  const a=[{x:p.t1},{x:p.t2},{x:p.lie,l:1}].sort(()=>Math.random()-.5);
+  const a=[{x:p.t1},{x:p.t2},{x:p.lie,l:1}].shuf();
   await sdoc2().set({n,lie:a.findIndex(o=>o.l),order,i});
   await S.db.doc('game/tl').set({n,target:id,name:nm(id),texts:a.map(o=>o.x),revealed:false,i,total:order.length})};
-const tlStart2=()=>act(async()=>{if(busyBlock('tl'))return;const s=await S.db.collection('profiles').get(),ok=s.docs.filter(d=>{const p=d.data();return S.players[d.id]&&p.t1&&p.t2&&p.lie}).map(d=>d.id).sort(()=>Math.random()-.5);
+const tlStart2=()=>act(async()=>{if(busyBlock('tl'))return;const s=await S.db.collection('profiles').get(),ok=SH(s.docs.filter(d=>{const p=d.data();return S.players[d.id]&&p.t1&&p.t2&&p.lie}).map(d=>d.id));
   if(!ok.length){S.msg='Nessun giocatore ha compilato le tre affermazioni.';return}
   const sk=Object.keys(S.players).filter(i=>!ok.includes(i));
   await S.db.doc('game/scores').set({pts:{}});const n=Date.now();await sdoc2().set({n,order:ok,i:0});await S.db.doc('game/tl').set({n,intro:true,introS:introGen(TLR+' '+TLT),i:0,total:ok.length});
@@ -458,7 +458,7 @@ const tlFinish=()=>act(()=>S.db.doc('game/tl').set({n:S.tl.n,finished:true}));
 const QS=['si addormenta prima di mezzanotte','fa la figuraccia più grande al karaoke','scrive a un ex alle 00:01','arriva in ritardo al proprio matrimonio','finisce a ballare sul tavolo','dimentica dove ha parcheggiato','racconta i segreti degli altri dopo il terzo bicchiere','si commuove durante il brindisi','non rispetta nemmeno un proposito entro il 2 gennaio','compra qualcosa di inutile online alle 3 di notte','bara a un gioco da tavolo','si innamora di qualcuno stasera','diventa milionario davvero','ha una vita segreta da rockstar'];
 const mpList=()=>S.mpq?S.mpq.items:QS;
 const mpBegin=async(order,i,n,recap)=>{await S.db.doc('secrets/mp').set({n,order,i});await S.db.doc('game/mp').set({n,i,total:order.length,q:order[i],revealed:false,recap})};
-const mpStart=()=>act(async()=>{if(busyBlock('mp'))return;const l=mpList();if(!l.length){S.msg='Non ci sono frasi: aggiungine almeno una.';return}await S.db.doc('game/mpscores').set({pts:{}});const order=[...l].sort(()=>Math.random()-.5).slice(0,10),n=Date.now();await S.db.doc('secrets/mp').set({n,order,i:0});await S.db.doc('game/mp').set({n,intro:true,introS:mpIntroS(),i:0,total:order.length,recap:[]})});
+const mpStart=()=>act(async()=>{if(busyBlock('mp'))return;const l=mpList();if(!l.length){S.msg='Non ci sono frasi: aggiungine almeno una.';return}await S.db.doc('game/mpscores').set({pts:{}});const order=[...l].shuf().slice(0,10),n=Date.now();await S.db.doc('secrets/mp').set({n,order,i:0});await S.db.doc('game/mp').set({n,intro:true,introS:mpIntroS(),i:0,total:order.length,recap:[]})});
 const mpVote=id=>act(async()=>{const n=S.mp.n;await S.db.doc('mpvotes/'+S.me).set({n,pick:id});S.mppick=n+':'+id});
 const MPP=5;
 const mpReveal=()=>act(async()=>{const m=S.mp,c={},vs=S.mpv.filter(v=>v.n===m.n&&S.players[v.id]&&S.players[v.pick]);vs.forEach(v=>c[v.pick]=(c[v.pick]||0)+1);
@@ -501,7 +501,7 @@ const editRow=onSave=>{const d=S.draft._ed||{t:''},inp=el('input',{value:d.t,sty
 const rpBegin=async(order,i,n,recap)=>{const id=order[i],p=(await S.db.doc('profiles/'+id).get()).data()||{};
   await S.db.doc('secrets/rp').set({n,target:id,order,i});
   await S.db.doc('game/rp').set({n,i,total:order.length,text:p.res,revealed:false,recap})};
-const rpStart=()=>act(async()=>{if(busyBlock('rp'))return;const s=await S.db.collection('profiles').get(),ok=s.docs.filter(d=>S.players[d.id]&&(d.data()||{}).res).map(d=>d.id).sort(()=>Math.random()-.5);
+const rpStart=()=>act(async()=>{if(busyBlock('rp'))return;const s=await S.db.collection('profiles').get(),ok=SH(s.docs.filter(d=>S.players[d.id]&&(d.data()||{}).res).map(d=>d.id));
   if(!ok.length){S.msg='Nessun giocatore ha scritto il buon proposito.';return}
   await S.db.doc('game/rpscores').set({pts:{}});const n=Date.now();await S.db.doc('secrets/rp').set({n,order:ok,i:0});await S.db.doc('game/rp').set({n,intro:true,introS:introGen(RPR+' '+RPT),i:0,total:ok.length,recap:[]})});
 const rpVote=id=>act(async()=>{const n=S.rp.n;await S.db.doc('rpvotes/'+S.me).set({n,pick:id});S.rppick=n+':'+id});
@@ -511,7 +511,9 @@ const rpReveal=()=>act(async()=>{const m=S.rp,s=S.rps,pts={...((S.rpscores&&S.rp
   await S.db.doc('game/rp').set({...m,revealed:true,author:nm(s.target),winners:w,recap:[...(m.recap||[]),{t:m.text,a:nm(s.target)}]})});
 const rpNext=()=>act(async()=>{const m=S.rp,s=S.rps;if(m.i+1<m.total)await rpBegin(s.order,m.i+1,m.n+1,m.recap);else if(!m.finSus){await S.db.doc('game/rp').set({...m,finSus:true});setTimeout(()=>{if(S.rp&&S.rp.finSus&&!S.rp.finished)rpFinish()},5000)}});
 const rpFinish=()=>act(()=>S.db.doc('game/rp').set({n:S.rp.n,finished:true,recap:S.rp.recap||[]}));
-const revS=(k,path,fn)=>()=>act(async()=>{const m=S[k];if(!m||m.revealed||S.susLk===k+m.n)return;S.susLk=k+m.n;await S.db.doc(path).set({...m,sus:true});setTimeout(()=>{if(S[k]&&!S[k].revealed&&S[k].n===m.n)fn()},3200)});
+const SH=a=>{a=Array.from(a);for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+Object.defineProperty(Array.prototype,'shuf',{value:function(){for(let i=this.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[this[i],this[j]]=[this[j],this[i]]}return this},writable:true,configurable:true});
+const revS=(k,path,fn,ms)=>()=>act(async()=>{const m=S[k];if(!m||m.revealed||S.susLk===k+m.n)return;S.susLk=k+m.n;await S.db.doc(path).set({...m,sus:true});setTimeout(()=>{if(S[k]&&!S[k].revealed&&S[k].n===m.n)fn()},ms||3200)});
 const rpClose=()=>act(async()=>{await S.db.doc('game/rp').delete();await S.db.doc('secrets/rp').delete()});
 const rpSim=()=>act(async()=>{const m=S.rp,ids=Object.keys(S.players);for(const id of ids.filter(i=>S.players[i].test))await S.db.doc('rpvotes/'+id).set({n:m.n,pick:rnd(ids.filter(x=>x!==id))})});
 const rankP=(pts,fin)=>{const e=Object.entries(pts||{}).filter(([i])=>S.players[i]).sort((a,b)=>b[1]-a[1]);if(!e.length)return'';
@@ -599,9 +601,9 @@ const sqAward=(ranked,extra=1)=>{const a={};ranked.forEach((id,i)=>a[id]=[10,6,3
 const sqFinish=async(order,award,det,head)=>{await sqSet({phase:'done',res:order,aw:award,det,head:(head||[]).filter(Boolean)});markPlayed(S.sq.type)};
 const sqStart=(type,opts={})=>act(async()=>{if(S.sq||busyBlock('sq'))return;const ids=Object.keys(S.players),need={tug:2,mar:2,reg:3}[type]||1;
   if(ids.length<need){S.msg='Servono almeno '+need+' giocatori.';return}
-  const gid=Date.now(),sh=[...ids].sort(()=>Math.random()-.5),q={gid,type,phase:'intro',players:ids,res:null,lines:null,ls:0};
+  const gid=Date.now(),sh=[...ids].shuf(),q={gid,type,phase:'intro',players:ids,res:null,lines:null,ls:0};
   if(type==='rlg'){q.round=1;q.rounds=3;q.goal=RLG[0].goal;q.dur=RLG[0].dur;q.light='green';q.tot={};q.stt={};q.rl=[];q.last=[]}
-  if(type==='dal'){const R=Math.max(1,Math.min(8,+opts.rounds||3));q.rounds=R;q.round=0;q.targets=[5,6,7,8,9,10,11,12,13,14].sort(()=>Math.random()-.5).slice(0,R);q.last=[];q.hist=[]}
+  if(type==='dal'){const R=Math.max(1,Math.min(8,+opts.rounds||3));q.rounds=R;q.round=0;q.targets=[5,6,7,8,9,10,11,12,13,14].shuf().slice(0,R);q.last=[];q.hist=[]}
   if(type==='tug'){const h=Math.ceil(sh.length/2);q.teams={};sh.forEach((id,i)=>q.teams[id]=i<h?0:1);q.dur=Math.max(5,Math.min(120,+opts.dur||20));q.rope=0;q.tt=[0,0];q.rounds=Math.max(1,Math.min(9,+opts.rounds||3));q.round=1;q.wins=[0,0];q.rl=[];q.tk={};q.pre=Math.max(5,Math.min(90,+opts.pre||20))}
   if(type==='mar'){q.pairs=[];for(let i=0;i+1<sh.length;i+=2)q.pairs.push([sh[i],sh[i+1]]);q.bye=sh.length%2?sh[sh.length-1]:null;const mn=Math.max(2,Math.min(30,+opts.marbles||10));q.mb={};q.start=mn;ids.forEach(i=>q.mb[i]=mn);q.round=0;q.dur=20;q.last=[]}
   if(type==='glass'){const R=Math.max(3,Math.min(12,+opts.rows||6));q.rows=R;q.order=sh;q.queue=[...sh];q.row=0;q.path=[];q.best={};q.crossed=[];q.turn=0;q.dur=12;q.pause=false;await sqsRef().set({gid,safe:Array.from({length:R},()=>Math.random()<.5?0:1)});
@@ -609,7 +611,7 @@ const sqStart=(type,opts={})=>act(async()=>{if(S.sq||busyBlock('sq'))return;cons
   if(type==='reg'){q.alive=[...ids];q.outs=[];q.elr={};q.rounds=Math.max(1,Math.min(10,+opts.rounds||5));q.round=0;q.dur=20;q.gdur=Math.max(300,Math.min(900,(+opts.gmin||5)*60));q.step='give';q.recv=null;q.turn=0;q.hist=[];q.wins={};q.last=null}
   if(type==='min'){q.alive=ids;q.outs=[];q.round=0;q.size=0;q.dur=25}
   if(type==='obj'){q.dur=Math.max(30,Math.min(900,+opts.dur||120));q.look=Math.max(5,Math.min(120,+opts.look||30));q.n=OBJ.length;const mil=S.sec&&S.sec.millionaire;
-    if(mil&&S.players[mil]){const pre=OBJ.map((_,i)=>i).sort(()=>Math.random()-.5).slice(0,5);await sqsRef().set({gid,pre:{id:mil,ids:pre}});await S.db.doc('pre/'+mil).set({g:gid,items:pre.map(i=>OBJ[i][0])})}else await sqsRef().set({gid})}
+    if(mil&&S.players[mil]){const pre=OBJ.map((_,i)=>i).shuf().slice(0,5);await sqsRef().set({gid,pre:{id:mil,ids:pre}});await S.db.doc('pre/'+mil).set({g:gid,items:pre.map(i=>OBJ[i][0])})}else await sqsRef().set({gid})}
   S.sqAt=Date.now();S.sq=q;await sqRef().set(q)});
 const sqClose=()=>act(async()=>{const pm=S.sqs&&S.sqs.pre&&S.sqs.pre.id;if(pm)await S.db.doc('pre/'+pm).delete().catch(()=>0);S.sq=null;await sqRef().delete();await sqsRef().delete().catch(()=>0);for(const a of S.sqa||[])await S.db.doc('sqact/'+a.id).delete().catch(()=>0)});
 const drawCands=d=>d.ord.filter(i=>S.players[i]&&!d.pos[i]);
@@ -736,7 +738,7 @@ const minFin=()=>act(async()=>{const q=S.sq,al=q.alive.filter(i=>S.players[i]),o
   const det={};al.forEach(i=>det[i]='🏆 sopravvive');ot.forEach(i=>det[i]='🚫 eliminato');await sqFinish([...al,...ot],aw,det)});
 const sqSim=()=>act(async()=>{const q=S.sq,tests=q.players.filter(i=>S.players[i]&&S.players[i].test),R=n=>Math.floor(Math.random()*n);
   for(const id of tests){const d=S.db.doc('sqact/'+id);
-    if(q.type==='obj')await d.set({g:q.gid,list:OBJ.map(o=>o[0]).sort(()=>Math.random()-.5).slice(0,3+R(15)).concat(['cosa a caso'])});
+    if(q.type==='obj')await d.set({g:q.gid,list:OBJ.map(o=>o[0]).shuf().slice(0,3+R(15)).concat(['cosa a caso'])});
     else if(q.type==='rlg')await d.set({g:q.gid,rnd:q.round,steps:3+R(q.goal-5),out:Math.random()<.3,done:false});
     else if(q.type==='dal')await d.set({g:q.gid,rnd:q.round,ms:q.targets[q.round-1]*1000+R(3000)-1500});
     else if(q.type==='tug')await d.set({g:q.gid,rnd:q.round,taps:30+R(60)});
@@ -946,14 +948,14 @@ const sqFlush=()=>{if(S.sq&&(S.sq.type==='rlg'||S.sq.type==='tug'))sqPost()};
 const lh=()=>S.game.phase==='lobby'?el('p',{style:'font-size:13px;color:#ff8a8a'},'Disponibile dopo l’avvio della partita.'):'';
 const fillTests=()=>act(async()=>{
   for(const id of Object.keys(S.players).filter(i=>S.players[i].test)){const p=S.players[id];await S.db.doc('profiles/'+id).set({name:p.name,surname:p.surname,...testProfile()})}S.prof={}});
-const tlRevS=revS('tl','game/tl',tlReveal),mpRevS=revS('mp','game/mp',mpReveal),rpRevS=revS('rp','game/rp',rpReveal);
+const tlRevS=revS('tl','game/tl',tlReveal,2000),mpRevS=revS('mp','game/mp',mpReveal),rpRevS=revS('rp','game/rp',rpReveal);
 const tlSim=()=>act(async()=>{const t=S.tl;let k=0;for(const id of Object.keys(S.players).filter(i=>S.players[i].test&&i!==t.target))await S.db.doc('tlvotes/'+id).set({n:t.n,pick:Math.floor(Math.random()*3),ts:Date.now()+(k++)})});
 const rank=fin=>{const e=Object.entries((S.scores&&S.scores.pts)||{}).filter(([i])=>S.players[i]).sort((a,b)=>b[1]-a[1]);if(!e.length)return'';
   return el('div',{cls:fin?'stage':''},el('div',{cls:'k'},fin?'🏆 Classifica finale 🏆':'Classifica'),e.map(([i,x],j)=>el('div',{cls:'row',style:'justify-content:center;font-size:1.1em'},(['🥇','🥈','🥉'][j]||(j+1)+'.')+' '+nm(i)+' — '+x+' pt')))};
 const tlCard=mode=>{const t=S.tl;if(!t)return'';if(t.finished)return rank(true);
-  if(t.intro)return el('div',{cls:'stage'},el('div',{cls:'k'},'Due verità e una bugia'),...introEls(TLR,t.total+' giocatori · 30 secondi per rispondere a ciascuno',TLT),el('div',{id:'tli',cls:'sqt'},'Si parte tra '+introLeft(S.tlIntroAt,t.introS)+' s…'));
+  if(t.intro)return el('div',{cls:'stage'},el('div',{cls:'k'},'Due verità e una bugia'),...introEls(TLR,t.total+' giocatori · 20 secondi per rispondere a ciascuno',TLT),el('div',{id:'tli',cls:'sqt'},'Si parte tra '+introLeft(S.tlIntroAt,t.introS)+' s…'));
   const can=mode==='p'&&t.target!==S.me&&!t.revealed&&!t.sus&&Date.now()<(S.tlEnd||0);
-  return el('div',{cls:'stage'},el('div',{cls:'k'},'Due verità e una bugia'),el('div',{cls:'s'},t.name),el('div',{id:'tlt',style:'font-size:22px'},t.revealed?'':'⏱ 30 s'),t.sus&&!t.revealed?el('p',{cls:'regp',style:'font-size:1.3em;color:#d4af37'},'🥁 Ecco la risposta…'):'',el('p',{},t.revealed?'La bugia era…':'Quale affermazione è FALSA?'),ptsLine('indovinare la bugia 10 punti (bonus rapidità +3, +2, +1 ai primi tre); chi scrive la bugia prende 3 punti per ogni persona ingannata.'),
+  return el('div',{cls:'stage'},el('div',{cls:'k'},'Due verità e una bugia'),el('div',{cls:'s'},t.name),el('div',{id:'tlt',style:'font-size:22px'},t.revealed?'':'⏱ 20 s'),t.sus&&!t.revealed?el('p',{cls:'regp',style:'font-size:1.3em;color:#d4af37'},'🥁 Ecco la risposta…'):'',el('p',{},t.revealed?'La bugia era…':'Quale affermazione è FALSA?'),ptsLine('indovinare la bugia 10 punti (bonus rapidità +3, +2, +1 ai primi tre); chi scrive la bugia prende 3 punti per ogni persona ingannata.'),
     t.texts.map((x,i)=>{const lab=(t.revealed?(i===t.lie?'❌ ':'✅ '):(i+1)+'. ')+x;
       return can?el('button',{cls:'btn'+(S.tlpick===t.n+':'+i?' sel':''),style:'display:block;width:100%;margin:6px 0',on:{click:()=>tlVote(i)}},lab):el('div',{cls:'row',style:'justify-content:center'+(t.revealed&&i===t.lie?';color:#ff8a8a':'')},lab)}),
     t.revealed?el('p',{},'Hanno indovinato: '+((t.winners||[]).join(', ')||'nessuno')):'',t.revealed?rank(false):'',t.finSus?el('p',{cls:'regp',style:'font-size:1.2em;color:#d4af37'},'🥁 Tra poco la classifica finale…'):'',
@@ -1152,7 +1154,7 @@ function admin(){const g=S.game,s=S.sec,ids=Object.keys(S.players),n=ids.length,
     if(!items.length)add(pc,B('Aggiungi tutti i minigiochi del sito',plSeed,0,'ghost sm'));
     k.push(pc)}
   {const tc=el('div',{cls:'card'},el('h3',{},'Gioco: due verità e una bugia'),playedTag('tl'));tc._g='tl';
-    if(!S.tl)add(tc,el('p',{style:'font-size:14px'},'Parte per tutti i giocatori, uno alla volta in ordine casuale, 30 secondi a domanda (poi la risposta compare da sola e dopo 8 secondi si passa al giocatore successivo: tieni aperta questa pagina). Punti: indovinare 10 (bonus rapidità +3, +2, +1 ai primi tre), ingannare qualcuno 3. Prima di partire compare per alcuni secondi la spiegazione.'),B('Avvia il gioco',tlStart2,P==='lobby'||!!busyOther('tl')),busyNote('tl'),lh());
+    if(!S.tl)add(tc,el('p',{style:'font-size:14px'},'Parte per tutti i giocatori, uno alla volta in ordine casuale, 20 secondi a domanda (poi la risposta compare da sola e dopo 5 secondi si passa al giocatore successivo: tieni aperta questa pagina). Punti: indovinare 10 (bonus rapidità +3, +2, +1 ai primi tre), ingannare qualcuno 3. Prima di partire compare per alcuni secondi la spiegazione.'),B('Avvia il gioco',tlStart2,P==='lobby'||!!busyOther('tl')),busyNote('tl'),lh());
     else if(S.tl.intro)add(tc,el('p',{},'In partenza: la spiegazione è in corso sugli schermi…'),B('Interrompi',tlClose,0,'ghost'));
     else{const nv=S.tlv.filter(v=>v.n===S.tl.n&&S.players[v.id]).length;
       add(tc,el('p',{},S.tl.finished?'Gioco concluso.':'Giocatore '+(S.tl.i+1)+' di '+S.tl.total+': '+S.tl.name+' · risposte: '+nv+(S.tls?' · la bugia è la n. '+(S.tls.lie+1):'')),S.tl.finished?B('Nascondi',tlClose):[S.tl.revealed?B(S.tls&&S.tls.i+1<S.tls.order.length?'Prossimo giocatore':'Classifica finale',tlNext):[S.testMode?B('Simula risposte di prova',tlSim,0,'ghost'):'',B('Rivela',tlRevS)],B('Interrompi',tlFinish,0,'ghost')],tlCard('a'))}
